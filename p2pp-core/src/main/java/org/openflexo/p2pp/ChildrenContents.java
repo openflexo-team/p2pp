@@ -261,23 +261,19 @@ public class ChildrenContents<PN, PT, CN, CT> extends PrettyPrintableContents<PN
 			start = firstParsed;
 		}
 
-		// New children after the last parsed one, when the list ends with a postlude of its own ("\n\n" after the last import, "}"...):
-		// they all go, in their order, between the last parsed child and that postlude, each one after the separator of the others.
-		// Inserted one by one, the first ones went after that postlude and the last one before it, in reverse order (P2PP-D-15)
+		// New children after the last parsed one (in the order of the model), when the list ends with a postlude of its own ("\n\n"
+		// after the last import, "}"...): they all go, in their order, at the end of the fragment of the last slot that stays (its slot
+		// may hold another parsed child, moved), each one after the separator of the others, before the postlude for last item.
+		// Inserted one by one, the first ones went after that postlude and the last one before it, in reverse order (P2PP-D-15).
+		// When the last parsed children are removed in the same update, the separator that followed the last slot and the prelude of
+		// the removed last child go too (see the removal of the last child below), and the postlude for last item stays (P2PP-D-16).
+		// The insertion point is never inside a removed range: a deletion that overlaps an insertion brings the deleted text back
 		P2PPNode<?, CT> lastSlot = slots.isEmpty() ? null : slots.get(slots.size() - 1);
 		int tailStart = Integer.MAX_VALUE;
-		if (lastSlot != null && postludeForLastItem != null && lastParsedNodes.get(lastParsedNodes.size() - 1) == lastSlot) {
-			int candidate = nodesInModelOrder.indexOf(lastSlot) + 1;
-			boolean onlyNewChildrenAfter = true;
-			for (int i = candidate; i < nodesInModelOrder.size(); i++) {
-				if (lastParsedNodes.contains(nodesInModelOrder.get(i))) {
-					// Parsed children reordered after it (a move): left to the general case
-					onlyNewChildrenAfter = false;
-				}
-			}
-			if (onlyNewChildrenAfter) {
-				tailStart = candidate;
-			}
+		RawSourcePosition tailPosition = null;
+		if (lastSlot != null && postludeForLastItem != null && lastSlot.getLastParsedFragment() != null) {
+			tailStart = nodesInModelOrder.indexOf(parsedInModelOrder.get(parsedInModelOrder.size() - 1)) + 1;
+			tailPosition = lastSlot.getLastParsedFragment().getEndPosition();
 		}
 		StringBuilder tail = new StringBuilder();
 
@@ -291,9 +287,8 @@ public class ChildrenContents<PN, PT, CN, CT> extends PrettyPrintableContents<PN
 			P2PPNode<?, CT> childNode = nodesInModelOrder.get(i);
 			if (i >= tailStart) {
 				// After the last parsed child: gathered, inserted once after the loop
-				RawSourcePosition endOfLastSlot = lastSlot.getLastParsedFragment().getEndPosition();
 				tail.append(getPostlude() != null ? getPostlude() : "").append(getPrelude() != null ? getPrelude() : "")
-						.append(newChildText(childNode, derivedContext, indentString, endOfLastSlot));
+						.append(newChildText(childNode, derivedContext, indentString, tailPosition));
 				if (DEBUG)
 					System.out.println("Case 6: appending after the last parsed child [" + tail + "]");
 			}
@@ -386,9 +381,10 @@ public class ChildrenContents<PN, PT, CN, CT> extends PrettyPrintableContents<PN
 			nodesToBeRemoved.remove(childNode);
 		}
 		if (tail.length() > 0) {
-			RawSourcePosition endOfLastSlot = lastSlot.getLastParsedFragment().getEndPosition();
-			derivedRawSource.insert(endOfLastSlot, keepLineIndentation(endOfLastSlot, tail.toString()));
+			derivedRawSource.insert(tailPosition, keepLineIndentation(tailPosition, tail.toString()));
 		}
+		// New children take the place of the removed last parsed child(ren): see below
+		boolean tailReplacesRemovedLast = tail.length() > 0 && lastParsedNodes.get(lastParsedNodes.size() - 1) != lastSlot;
 		for (int i = 0; i < start; i++) {
 			nodesToBeRemoved.remove(nodesInModelOrder.get(i));
 		}
@@ -432,10 +428,24 @@ public class ChildrenContents<PN, PT, CN, CT> extends PrettyPrintableContents<PN
 			else if (wasLast) {
 				// Same for the last item, whose postlude is not the one of the others ("" for "a; b; c")
 				if (postludeForLastItem != null && !postludeForLastItem.equals(getPostlude()) && childrenObjectsList.size() > 0) {
-					removeChild(derivedRawSource, startPosition, endPosition);
-					P2PPNode<?, CT> newLastNode = getParentNode().getObjectNode(childrenObjectsList.get(childrenObjectsList.size() - 1));
-					if (newLastNode.getPostlude() != null) {
-						derivedRawSource.remove(newLastNode.getPostlude());
+					if (tailReplacesRemovedLast) {
+						// New children were inserted at the end of the last slot that stays, each one after its separator: the separator
+						// that followed that slot goes, and so does the prelude of the removed child (the indentation of its row, a ", ")
+						// which no other child follows any more; its postlude for last item stays, after the new children (P2PP-D-16)
+						if (removedNode.getPrelude() != null) {
+							startPosition = removedNode.getPrelude().getStartPosition();
+						}
+						removeChild(derivedRawSource, startPosition, endPosition);
+						if (lastSlot.getPostlude() != null) {
+							derivedRawSource.remove(lastSlot.getPostlude());
+						}
+					}
+					else {
+						removeChild(derivedRawSource, startPosition, endPosition);
+						P2PPNode<?, CT> newLastNode = getParentNode().getObjectNode(childrenObjectsList.get(childrenObjectsList.size() - 1));
+						if (newLastNode.getPostlude() != null) {
+							derivedRawSource.remove(newLastNode.getPostlude());
+						}
 					}
 				}
 				else {

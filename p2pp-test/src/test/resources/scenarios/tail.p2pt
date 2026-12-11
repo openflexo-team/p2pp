@@ -1,0 +1,131 @@
+# Children added at the end of a list in the same update as a removal or a move (P2PP-D-15, P2PP-D-16): the parameters of a method,
+# whose separator is in the prelude (", "), with an empty postlude for the last item; and the concepts of a unit
+
+=== last parameter removed, two added
+--- source
+unit U {
+	concept A {
+		method m(a : int, b : string, c : bool);
+	}
+}
+--- edit
+remove A.m.c
+add param A.m d : int
+add param A.m e : int
+--- expect
+unit U {
+	concept A {
+		method m(a : int, b : string, d : int, e : int);
+	}
+}
+
+=== last parameter removed, one added
+--- source
+unit U {
+	concept A {
+		method m(a : int, b : string, c : bool);
+	}
+}
+--- edit
+remove A.m.c
+add param A.m d : int
+--- expect
+unit U {
+	concept A {
+		method m(a : int, b : string, d : int);
+	}
+}
+
+=== two last parameters removed, one added
+--- source
+unit U {
+	concept A {
+		method m(a : int, b : string, c : bool);
+	}
+}
+--- edit
+remove A.m.b
+remove A.m.c
+add param A.m d : int
+--- expect
+unit U {
+	concept A {
+		method m(a : int, d : int);
+	}
+}
+
+=== parameter moved to the end, one added
+--- source
+unit U {
+	concept A {
+		method m(a : int, b : string, c : bool);
+	}
+}
+--- edit
+move A.m.a to 2
+add param A.m d : int
+--- expect
+unit U {
+	concept A {
+		method m(b : string, c : bool, a : int, d : int);
+	}
+}
+
+=== first parameter moved to the end and last removed, one added
+--- source
+unit U {
+	concept A {
+		method m(a : int, b : string, c : bool);
+	}
+}
+--- edit
+remove A.m.c
+move A.m.a to 1
+add param A.m d : int
+--- expect
+unit U {
+	concept A {
+		method m(b : string, a : int, d : int);
+	}
+}
+
+=== all parameters removed, two added
+--- source
+unit U {
+	concept A {
+		method m(a : int, b : string);
+	}
+}
+--- edit
+remove A.m.a
+remove A.m.b
+add param A.m d : int
+add param A.m e : int
+--- expect
+unit U {
+	concept A {
+		method m(d : int, e : int);
+	}
+}
+
+=== last concept removed, two added
+--- source
+unit U {
+	concept A {
+	}
+	concept B {
+	}
+}
+--- edit
+remove B
+add concept C
+add concept D
+--- expect
+unit U {
+	concept A {
+	}
+	concept C {
+	}
+	concept D {
+	}
+}

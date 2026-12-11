@@ -302,3 +302,41 @@ list whose last postlude is empty, where the defect did not show. Regressions ru
 fml-cli-test, flexo-foundation-test, formod `b-ta-test` (`TestBEditMatrix`).
 
 Release changelog: Fixed: several items added at once at the end of a list (imports of an FML unit) come out in their order, each on its own row (P2PP-D-15)
+
+### P2PP-D-16 — Children added at the end of a list in the same update as a removal or a move of its parsed children are misplaced  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#2](https://github.com/openflexo-team/p2pp/issues/2)
+
+**Symptom.** In a parsed list whose last item has a postlude of its own, the children added after the last one come out in reverse
+order, or glued to the next element, when the same update also removes the last parsed child or moves parsed children:
+- Java imports `String, VirtualModel`, `VirtualModel` removed and `Integer`, `Boolean` added:
+  `import java.lang.String;import java.lang.Boolean;` + `import java.lang.Integer;` + blank row;
+- behaviour parameters `(String a, String z)`, `z` removed and `b`, `c` added: `(String aString c, String b, )`, which does not parse;
+- `String` moved after `VirtualModel` and `Integer` added: `import java.lang.Integer;model M {`.
+
+**Verified.** 2026-12-11, with the fix of P2PP-D-15 and without it (the three cases failed before it too): P2PP-D-15 applies only when
+the last parsed child is still the last parsed slot and only new children follow it; these cases go through the general code (Case 3
+and Case 4 of `ChildrenContents.updatePrettyPrint()`). Found by the review of P2PP-D-15. No edit of the user interface is known to
+produce them yet (`New > Element import` only adds).
+
+**Cause.** `ChildrenContents.updatePrettyPrint()` took the gathered insertion of P2PP-D-15 only when the physically last parsed child
+survived and only new children followed it; otherwise the new children went through Case 3 / Case 4, one by one, around the postlude
+for last item.
+
+**Fixed (2026-12-11).** The new children gathered are those after the last parsed child in the order of the model (always new ones;
+a move no longer disables it). They are inserted at the end of the fragment of the last slot that stays, each one after the separator:
+a point no deletion covers (a deletion that overlaps an insertion brings the deleted text back in `DerivedRawSource`, which was the
+cause of a regression in a first version of this fix: `d : intc : bool`). When the last parsed child is removed in the same update and
+the list has a postlude for last item of its own, its removal takes its prelude too (the indentation of its row, a `", "`) and the
+separator that followed the last slot, and keeps its postlude for last item, which ends the list after the new children. A removal
+with nothing added keeps the former code.
+
+**Tests.** `TestImportsAddedToParsedUnit` (openflexo-core, fml-parser, 17 cases: imports, element imports, behaviour parameters, enum
+values; additions after a removal of the last or the two last children, after a move, with or without indentation), which fails
+without the fix; scenarios `tail.p2pt` (p2pp-test: parameters and concepts, additions with removals and moves). Two reviews: the second
+found no regression against the version before the fix on 23 scenarios run on three shapes of list. Regressions run: p2pp-test 315,
+fml-parser 426, fml-cli-test 183, flexo-foundation-test 784, formod `b-ta-test` 212.
+
+The defects of the same code found by the reviews and not fixed are P2PP-D-17, P2PP-D-18 and P2PP-D-19.
+
+Release changelog: Fixed: items added at the end of a list in the same edit as a removal or a move of its items are written at their place (P2PP-D-16)

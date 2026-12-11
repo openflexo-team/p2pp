@@ -6,27 +6,47 @@ status is `DONE`.
 
 ---
 
-### P2PP-D-16 — Children added at the end of a list in the same update as a removal or a move of its parsed children are misplaced  ·  `TODO`
+### P2PP-D-17 — Removing the last item of a list separated by its prelude and closed by its own postlude leaves the separator  ·  `TODO`
 
-**GitHub:** [openflexo-team/p2pp#2](https://github.com/openflexo-team/p2pp/issues/2)
+**Symptom.** In a list whose separator is the prelude of its items and whose last item has a postlude of its own (`"("`, `", "`, `""`,
+`")"`), removing the last item leaves its separator: `m(a, b, c)` without `c` gives `m(a, b, )`; with an addition at the start or in
+the middle in the same update, `(d, a, b, )`. In formod: the arguments of a B function call, the extension of a set `{a, b, }`, the
+parameters of an operation.
 
-**Symptom.** In a parsed list whose last item has a postlude of its own, the children added after the last one come out in reverse
-order, or glued to the next element, when the same update also removes the last parsed child or moves parsed children:
-- Java imports `String, VirtualModel`, `VirtualModel` removed and `Integer`, `Boolean` added:
-  `import java.lang.String;import java.lang.Boolean;` + `import java.lang.Integer;` + blank row;
-- behaviour parameters `(String a, String z)`, `z` removed and `b`, `c` added: `(String aString c, String b, )`, which does not parse;
-- `String` moved after `VirtualModel` and `Integer` added: `import java.lang.Integer;model M {`.
+**Verified.** 2026-12-11, by the second review of P2PP-D-16, on a copy of the Mini language whose method parameters are declared as
+`childrenContents("(", ", ", params, "", ")", ...)`: probes Q13, Q18, Q22 and the edit-matrix group `remove-param/last` fail, before
+and after the fix of P2PP-D-16. No B test edits those lists.
 
-**Verified.** 2026-12-11, with the fix of P2PP-D-15 and without it (the three cases failed before it too): P2PP-D-15 applies only when
-the last parsed child is still the last parsed slot and only new children follow it; these cases go through the general code (Case 3
-and Case 4 of `ChildrenContents.updatePrettyPrint()`). Found by the review of P2PP-D-15. No edit of the user interface is known to
-produce them yet (`New > Element import` only adds).
+**How to reproduce.** Not in the repository yet: the Mini language has no list of this shape (adding one to p2pp-test would).
 
-**How to reproduce.** `KnownDefectsListTailInsertionTest` (openflexo-core, fml-parser), run with `OPENFLEXO_KNOWN_DEFECTS=1`:
-```
-OPENFLEXO_KNOWN_DEFECTS=1 ./gradlew :fml-parser:cleanTest :fml-parser:test --tests '*KnownDefectsListTailInsertion*'
-```
+**Hypothesis.** The removal branch of the last item (`ChildrenContents`, `wasLast`, postlude for last item different from the
+postlude) removes only the fragment of the item, and the postlude of the new last item, while the separator is the prelude of the
+removed item.
 
-**To decide.** Gather the new children after the last surviving slot (`parsedInModelOrder`) rather than after the last parsed node,
-taking over the postlude for last item of a removed last child; and the case of a move. The Mini language of p2pp-test has no list
-whose last postlude differs from its separator: such a list would let p2pp-test reproduce these cases itself.
+### P2PP-D-18 — Removing the first item while a child is added before it or moved to the front leaves a leading separator  ·  `TODO`
+
+**Symptom.** In a list whose first item has a prelude of its own (Mini parameters: `""` for the first, `", "` for the others),
+removing the first item in the same update as an insertion before it or a move to the front gives `m(, d : int, b ...)` or
+`m(, c : boolb : string, d : int)`.
+
+**Verified.** 2026-12-11, by the second review of P2PP-D-16: probes Q21 and Q23 on the Mini language, before and after the fix of
+P2PP-D-16.
+
+**How to reproduce.** Mini scenarios (to be added to p2pp-test): parameters `a, b, c`, remove `a` and add `d` at index 0; or move `c`
+to index 0 and remove `a`.
+
+**Hypothesis.** The removal branch of the first item removes the prelude of the new first node, which is a new or moved node whose
+prelude is not the separator.
+
+### P2PP-D-19 — In a node with two lists of the same type, removing the last item of the first list removes what follows it  ·  `TODO`
+
+**Symptom (traced, not run).** `BNormalOperationNode` builds the return values then the parameters of an operation, both `BExpression`:
+the parsed children of the first list include those of the second. Removing `r2` from `r1, r2 <-- op(p)` is not seen as removing the
+last item, and the general branch removes from the prelude `,` through the postlude ` <-- `: `r1op(p)`. Symmetrically, removing the
+first parameter when there are return values removes `(`: `op, p2)`. Same shape in `BRefinedOperationNode` and
+`BAssignSubstitutionNode`.
+
+**Verified.** By reading only (second review of P2PP-D-16, 2026-12-11): `lastParsedNodes` holds every parsed child of the parent node
+whose type is the type of the list, so "first" and "last" are computed over both lists.
+
+**How to reproduce.** To write: a B operation with two return values, remove the last one (formod `b-ta-test`).
