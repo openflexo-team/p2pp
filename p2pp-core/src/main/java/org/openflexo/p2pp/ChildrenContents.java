@@ -261,6 +261,26 @@ public class ChildrenContents<PN, PT, CN, CT> extends PrettyPrintableContents<PN
 			start = firstParsed;
 		}
 
+		// New children after the last parsed one, when the list ends with a postlude of its own ("\n\n" after the last import, "}"...):
+		// they all go, in their order, between the last parsed child and that postlude, each one after the separator of the others.
+		// Inserted one by one, the first ones went after that postlude and the last one before it, in reverse order (P2PP-D-15)
+		P2PPNode<?, CT> lastSlot = slots.isEmpty() ? null : slots.get(slots.size() - 1);
+		int tailStart = Integer.MAX_VALUE;
+		if (lastSlot != null && postludeForLastItem != null && lastParsedNodes.get(lastParsedNodes.size() - 1) == lastSlot) {
+			int candidate = nodesInModelOrder.indexOf(lastSlot) + 1;
+			boolean onlyNewChildrenAfter = true;
+			for (int i = candidate; i < nodesInModelOrder.size(); i++) {
+				if (lastParsedNodes.contains(nodesInModelOrder.get(i))) {
+					// Parsed children reordered after it (a move): left to the general case
+					onlyNewChildrenAfter = false;
+				}
+			}
+			if (onlyNewChildrenAfter) {
+				tailStart = candidate;
+			}
+		}
+		StringBuilder tail = new StringBuilder();
+
 		for (int i = start; i < childrenObjectsList.size(); i++) {
 			boolean isFirst = (i == 0);
 			boolean isLast = (i == childrenObjectsList.size() - 1);
@@ -269,7 +289,15 @@ public class ChildrenContents<PN, PT, CN, CT> extends PrettyPrintableContents<PN
 				System.out.println("insertionPoint=" + insertionPoint);
 			}
 			P2PPNode<?, CT> childNode = nodesInModelOrder.get(i);
-			if (!lastParsedNodes.contains(childNode)) {
+			if (i >= tailStart) {
+				// After the last parsed child: gathered, inserted once after the loop
+				RawSourcePosition endOfLastSlot = lastSlot.getLastParsedFragment().getEndPosition();
+				tail.append(getPostlude() != null ? getPostlude() : "").append(getPrelude() != null ? getPrelude() : "")
+						.append(newChildText(childNode, derivedContext, indentString, endOfLastSlot));
+				if (DEBUG)
+					System.out.println("Case 6: appending after the last parsed child [" + tail + "]");
+			}
+			else if (!lastParsedNodes.contains(childNode)) {
 				// In this case manage insertion
 				// KNOWN ISSUE: with no parsed sibling, the insertion point is the start of the parent node, i.e. AFTER its indentation.
 				// A child inserted in front of an indented node leaves that node at column 0 - see "Inserting a child in front of an
@@ -356,6 +384,10 @@ public class ChildrenContents<PN, PT, CN, CT> extends PrettyPrintableContents<PN
 
 			// Marks the node beeing handled
 			nodesToBeRemoved.remove(childNode);
+		}
+		if (tail.length() > 0) {
+			RawSourcePosition endOfLastSlot = lastSlot.getLastParsedFragment().getEndPosition();
+			derivedRawSource.insert(endOfLastSlot, keepLineIndentation(endOfLastSlot, tail.toString()));
 		}
 		for (int i = 0; i < start; i++) {
 			nodesToBeRemoved.remove(nodesInModelOrder.get(i));

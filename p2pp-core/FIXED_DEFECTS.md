@@ -245,3 +245,30 @@ No entry was written for this defect: it was found and fixed in the same commit.
 **Fixed (2026-11-12, commit `e1d5663`, "MEDIUM / Fixed last known defect").** `ChildrenContents`, with Mini scenarios (`annotations.p2pt`).
 
 Release changelog: Fixed: adding or removing the last child of a list no longer corrupts a source whose closing delimiter is on the same row, nor reads the final line separator of the file as a separator of the child (P2PP-D-14)
+
+### P2PP-D-15 — Several children added after the last parsed one come out in reverse order, around the postlude of the list  ·  `DONE`
+
+**Symptom.** In a list whose last item has a postlude of its own (`postludeForLastItem`), adding two children or more after the last
+parsed one prints them in reverse order and misplaces the separators. In FML, where the imports of a unit are separated by a line
+separator and followed by a blank row, adding two Java imports to `String, VirtualModel` gave
+`import ...VirtualModel;import java.lang.Boolean;` + blank row + `import java.lang.Integer;`, with no blank row left before the next
+group. Seen in the running application with `New > Element import` (CORE-F-32), which adds the import of the resource and the one of
+the element at once. One child added at a time is placed correctly.
+
+**Cause.** `ChildrenContents.updatePrettyPrint()` inserted each new child on its own: a child that is not the last of the list went
+after the postlude of the last parsed child (Case 4: the postlude for last item, here `"\n\n"`, ended up before it), and the last one
+went before that postlude (Case 3), right after the last parsed child, with no separator since its predecessor was not parsed. The code
+was already so when p2pp became a repository of its own (2026-10-23): not a regression of the fixes of 2026-11-12.
+
+**Fixed (2026-12-11).** When the list has a postlude for its last item and the last parsed child is still there, the new children that
+follow it are gathered, each one after the ordinary postlude (the separator), and inserted at once between that child and the postlude
+for last item, which stays at the end. Only when every child after it is new: parsed children reordered after it (a move) keep the
+general case. A single child added there gets the same text as before.
+
+**Tests.** `TestImportsAddedToParsedUnit` (openflexo-core, fml-parser): two Java imports, one Java import, two element imports, two
+and one behaviour parameters, two enum values added to a parsed unit; the cases with two children fail without the fix. The cases the
+fix leaves to the general code (a removal or a move in the same update) are P2PP-D-16. The scenario `add two parameters at the end of a method` (`add.p2pt`) covers the new path for a
+list whose last postlude is empty, where the defect did not show. Regressions run: p2pp-test (edit matrix included), fml-parser,
+fml-cli-test, flexo-foundation-test, formod `b-ta-test` (`TestBEditMatrix`).
+
+Release changelog: Fixed: several items added at once at the end of a list (imports of an FML unit) come out in their order, each on its own row (P2PP-D-15)

@@ -254,6 +254,23 @@ unit U {
 	}
 }
 
+=== add two parameters at the end of a method
+--- source
+unit U {
+	concept A {
+		method m(a : int);
+	}
+}
+--- edit
+add param A.m b : string
+add param A.m c : bool
+--- expect
+unit U {
+	concept A {
+		method m(a : int, b : string, c : bool);
+	}
+}
+
 === add a parameter at the start of a method
 --- source
 unit U {
