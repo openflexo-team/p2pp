@@ -248,6 +248,8 @@ Release changelog: Fixed: adding or removing the last child of a list no longer 
 
 ### P2PP-D-15 — Several children added after the last parsed one come out in reverse order, around the postlude of the list  ·  `DONE`
 
+**GitHub:** [openflexo-team/p2pp#1](https://github.com/openflexo-team/p2pp/issues/1)
+
 **Symptom.** In a list whose last item has a postlude of its own (`postludeForLastItem`), adding two children or more after the last
 parsed one prints them in reverse order and misplaces the separators. In FML, where the imports of a unit are separated by a line
 separator and followed by a blank row, adding two Java imports to `String, VirtualModel` gave

@@ -2,7 +2,7 @@
 
 `Reindenter` (in `p2pp-core`) re-indents a parsed text, or some of its rows, from the structure p2pp already knows. This note describes
 the approach and the algorithm. The record of the feature (decisions, acceptance criteria, limits) is P2PP-F-1 in
-`p2pp-core/BACKLOG.md`.
+`BACKLOG.md`.
 
 ## Context
 

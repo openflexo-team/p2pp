@@ -159,7 +159,7 @@ to keep one). The groups that show a known defect are listed in `src/test/resour
 
 ## Known defects in the results
 
-A test that shows a known defect of p2pp-core (`../p2pp-core/KNOWN_DEFECTS.md`) FAILS, like any other: the goal is to fix the defects.
+A test that shows a known defect of p2pp-core (`../KNOWN_DEFECTS.md`) FAILS, like any other: the goal is to fix the defects.
 The `known-defect` marks of scenarios and corpus files only say which defect a test is about.
 
 To get a green build while the defects are open, tolerate them:
@@ -172,7 +172,7 @@ Those tests then wait for the fix: they are skipped, or, for a marked scenario o
 is gone, asking to remove the mark). Each of them is recorded, and the end of the `test` task prints which defects the run waits for:
 
 ```
-Known p2pp defects waited for by this run (p2pp-core/KNOWN_DEFECTS.md): 10 defects, 31 defect/test pairs
+Known p2pp defects waited for by this run (KNOWN_DEFECTS.md): 10 defects, 31 defect/test pairs
   P2PP-D-6   1 test(s)
   ...
 ```

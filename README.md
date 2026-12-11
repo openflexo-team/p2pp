@@ -161,7 +161,7 @@ edits, a `DerivedRawSource`, or the text; `explain(line)` tells what decides the
   (53 tests). Planned next: a small fixture language with a hand-written parser, plus a scenario DSL (source, model edits, expected text)
   with automatic oracles. The oracles are: no edit gives identical text; the derived text reparses to the edited model; the normalized text
   reparses; a second print is idempotent. Edits will then be generated over a corpus.
-- Defects recorded in `p2pp-core/KNOWN_DEFECTS.md`:
+- Defects recorded in `KNOWN_DEFECTS.md`:
   - inserting a child in front of an indented node leaves the node's indentation in the wrong place (layout damage only, text still valid);
   - an empty source throws;
   - `getLengthTo` to an earlier position throws (unused);

@@ -34,7 +34,7 @@ tasks.withType(Test).configureEach {
       }
       def total = byDefect.values().sum { it.size() }
       println ''
-      println "Known p2pp defects waited for by this run (p2pp-core/KNOWN_DEFECTS.md): ${byDefect.size()} defects, ${total} defect/test pairs"
+      println "Known p2pp defects waited for by this run (KNOWN_DEFECTS.md): ${byDefect.size()} defects, ${total} defect/test pairs"
       byDefect.each { id, tests -> println "  ${id.padRight(10)} ${tests.size()} test(s)" }
       println '  (-Dp2pp.tolerateKnownDefects=true is set: without it these tests fail)'
     }

@@ -12,7 +12,7 @@ import java.util.List;
 import org.junit.Assume;
 
 /**
- * The known defects of p2pp-core ({@code p2pp-core/KNOWN_DEFECTS.md}) as the tests see them.
+ * The known defects of p2pp-core ({@code KNOWN_DEFECTS.md} at the root of the repository) as the tests see them.
  * <p>
  * By default a test that shows a known defect FAILS: the goal is to fix the defects, and a red test is the work to do. The
  * {@code known-defect} marks of the scenarios and of the corpus files only say which defect a test is about.

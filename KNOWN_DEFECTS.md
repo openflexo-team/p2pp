@@ -8,6 +8,8 @@ status is `DONE`.
 
 ### P2PP-D-16 — Children added at the end of a list in the same update as a removal or a move of its parsed children are misplaced  ·  `TODO`
 
+**GitHub:** [openflexo-team/p2pp#2](https://github.com/openflexo-team/p2pp/issues/2)
+
 **Symptom.** In a parsed list whose last item has a postlude of its own, the children added after the last one come out in reverse
 order, or glued to the next element, when the same update also removes the last parsed child or moves parsed children:
 - Java imports `String, VirtualModel`, `VirtualModel` removed and `Integer`, `Boolean` added:
