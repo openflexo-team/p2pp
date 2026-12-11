@@ -11,6 +11,8 @@ P2PP-D-14 never had an entry: it is written from the changelog and its commit.
 
 ### P2PP-D-1 — Inserting a child in front of an indented node  ·  `DONE`
 
+**GitHub:** [openflexo-team/p2pp#3](https://github.com/openflexo-team/p2pp/issues/3)
+
 **Symptom.** When a child that was not parsed is added to the FIRST contents of a node - typically an annotation added programmatically
 to an FML declaration that already sits at some indentation - the indentation of the node ends up in front of the inserted child, and the
 node itself restarts at column 0:
@@ -57,6 +59,8 @@ Release changelog: Fixed: an annotation or another child written before an inden
 
 ### P2PP-D-2 — A RawSource built from an empty text throws  ·  `DONE`
 
+**GitHub:** [openflexo-team/p2pp#4](https://github.com/openflexo-team/p2pp/issues/4)
+
 **Symptom.** `new RawSource(new StringReader(""))` throws `IndexOutOfBoundsException: Index -1 out of bounds for length 0`.
 
 **Verified.** The constructor computes the end position from `rows.get(rows.size() - 1)`, and `rows` is empty. Reproduced by
@@ -68,6 +72,8 @@ Release changelog: Fixed: the pretty-print keeps the final line separator of a s
 
 ### P2PP-D-3 — `RawSourcePosition.getLengthTo()` fails towards an earlier position  ·  `DONE`
 
+**GitHub:** [openflexo-team/p2pp#5](https://github.com/openflexo-team/p2pp/issues/5)
+
 **Symptom.** `getLengthTo(other)` with `other` before the receiver throws `ArrayIndexOutOfBoundsException` (decrement before start).
 
 **Verified.** The loop decrements `current` in both branches, so when `other` is before `this` it moves away from `this` until it leaves
@@ -77,6 +83,8 @@ workspace uses it (only a commented-out line in `DerivedRawSource`), so the chea
 **Fixed (2026-11-11, commit `a4d1277`, "MEDIUM / Fixed seven p2pp-core defects shown by the edit matrix").** `RawSource.getLengthTo()` works towards an earlier position, by offsets.
 
 ### P2PP-D-4 — `DefaultPrettyPrintContext.indent()` loses a trailing line separator  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#6](https://github.com/openflexo-team/p2pp/issues/6)
 
 **Symptom.** With `Indentation.Indent`, `indent("a\n")` returns `"\ta"`, not `"\ta\n"`.
 
@@ -88,6 +96,8 @@ caller passes a text ending with a separator to an indenting context (`getNormal
 **Closed as intended behaviour (2026-11-11, commit `a4d1277`, "MEDIUM / Fixed seven p2pp-core defects shown by the edit matrix").** `DefaultPrettyPrintContext.indent()` still drops a final line separator: the FML and B nodes append their own, and keeping it doubled them in 18 FML pretty-print tests. Documented, and pinned by a test.
 
 ### P2PP-D-5 — The final newline of a source is lost by the derived pretty-print  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#7](https://github.com/openflexo-team/p2pp/issues/7)
 
 **Symptom.** A source ending with a line separator is reproduced without it: `"unit U {\n}\n"` comes back as `"unit U {\n}"`, with no model
 change at all.
@@ -102,6 +112,8 @@ separator themselves when saving.
 Release changelog: Fixed: the pretty-print keeps the final line separator of a source, and the node of a whole source covers it (P2PP-D-5); an empty source is accepted (P2PP-D-2)
 
 ### P2PP-D-6 — A source whose layout is not the canonical one is reformatted without any model change  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#8](https://github.com/openflexo-team/p2pp/issues/8)
 
 **Symptom.** With nothing modified, the derived pretty-print is not the parsed text when a separator differs from the one the node
 declares. With nodes declaring `staticContents(" ", "{", LINE_SEPARATOR)` and `staticContents(" ", ":", " ")`, the source
@@ -124,6 +136,8 @@ Release changelog: Fixed: a source laid out differently from the canonical layou
 
 ### P2PP-D-7 — Removing a conditional contents leaves a stray separator  ·  `DONE`
 
+**GitHub:** [openflexo-team/p2pp#9](https://github.com/openflexo-team/p2pp/issues/9)
+
 **Symptom.** Removing `extends B` from `concept A extends B {` gives `concept A  {` (two spaces). Same on the other end: `abstract concept C  {`
 after the `abstract` condition goes false on a concept whose parent is removed too.
 
@@ -137,6 +151,8 @@ has both a prelude and a postlude, the prelude is dropped from the fragment `Con
 Release changelog: Fixed: removing a conditional part, or the first or the last item of a list, no longer leaves a stray space or separator (P2PP-D-7, P2PP-D-11)
 
 ### P2PP-D-8 — A child added before the first parsed sibling is inserted after the last one  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#10](https://github.com/openflexo-team/p2pp/issues/10)
 
 **Symptom.** A child added at index 0 of a list that has parsed children is written after the last of them: concepts `Z, A, B` come out
 as `A, B, Z`. In a comma-separated list the text is not even valid: adding `z : bool` first to `m(a : int, b : string)` gives
@@ -153,6 +169,8 @@ separator is added after an inserted first item either. A child inserted in the 
 Release changelog: Fixed: a child added before the first one of a list is written first, reordering the children of a node is taken into account, and children added to or removed from a nested node keep the indentation of the source (P2PP-D-8, P2PP-D-9, P2PP-D-10)
 
 ### P2PP-D-9 — Only one level of indentation is known inside a nested node  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#11](https://github.com/openflexo-team/p2pp/issues/11)
 
 **Symptom.** In a parsed source, the members of a concept (depth 2) are indented with ONE tab when added, and removing one leaves the
 rest of its indentation:
@@ -178,6 +196,8 @@ Release changelog: Fixed: a child added before the first one of a list is writte
 
 ### P2PP-D-10 — Reordering the children of a node is ignored  ·  `DONE`
 
+**GitHub:** [openflexo-team/p2pp#12](https://github.com/openflexo-team/p2pp/issues/12)
+
 **Symptom.** After `move A.z to 0` on the members `x, y, z`, the derived text still reads `x, y, z`: it no longer matches the model, and
 does not parse back to it. Same for parameters and concepts (groups `move-*/*` of the edit matrix, and `move-set/*`, `move-constant/*`, `move-variable/*` of `TestBEditMatrix` on B).
 
@@ -189,6 +209,8 @@ nothing compares the order of the model with the order of the parsed nodes. Repr
 Release changelog: Fixed: a child added before the first one of a list is written first, reordering the children of a node is taken into account, and children added to or removed from a nested node keep the indentation of the source (P2PP-D-8, P2PP-D-9, P2PP-D-10)
 
 ### P2PP-D-11 — Removing the first or the last item of a list leaves its separator when the matching `...ForFirstItem` / `...ForLastItem` is empty  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#13](https://github.com/openflexo-team/p2pp/issues/13)
 
 **Symptom.** Two mirror cases, both leaving a separator that no item uses any more:
 
@@ -209,6 +231,8 @@ Release changelog: Fixed: removing a conditional part, or the first or the last 
 
 ### P2PP-D-12 — A dynamic contents whose value is null writes "null" in the derived pretty-print  ·  `DONE`
 
+**GitHub:** [openflexo-team/p2pp#14](https://github.com/openflexo-team/p2pp/issues/14)
+
 **Symptom.** A `DynamicContents` whose supplier returns `null` (a parameter without type, a name not set) is written as the text `null`
 when the node has been parsed: the untouched source `method m(a, b : int)` comes back as `method m(anull, b : int)`, which is another
 model. The normalized pretty-print is right (it treats `null` as empty).
@@ -226,6 +250,8 @@ Release changelog: Fixed: a value that is `null` is no longer written as "null",
 
 ### P2PP-D-13 — A child added where there was none is inserted at the end of the node  ·  `DONE`
 
+**GitHub:** [openflexo-team/p2pp#15](https://github.com/openflexo-team/p2pp/issues/15)
+
 **Symptom.** Giving a type to a field that had none, `field x;` -> `field x : int;`, gives `field x : ;int`: the `:` is written at its place and
 the type after the `;`. Same for `replace type` on an untyped field.
 
@@ -239,6 +265,8 @@ Reproduced by `give a type to an untyped field` (`optional.p2pt`) and the groups
 Release changelog: Fixed: a value that is `null` is no longer written as "null", and a child added where there was none is written at its place (P2PP-D-12, P2PP-D-13)
 
 ### P2PP-D-14 — Adding or removing the last child of a list corrupts a source whose closing delimiter is on the same row  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#16](https://github.com/openflexo-team/p2pp/issues/16)
 
 No entry was written for this defect: it was found and fixed in the same commit.
 

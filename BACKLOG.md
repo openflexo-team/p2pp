@@ -2,7 +2,11 @@
 
 Features and evolutions of the parser-to-pretty-printer. Identifiers `P2PP-F-<n>` are never reused; defects are in `KNOWN_DEFECTS.md`.
 
-## P2PP-F-1 — Re-indent a portion of a parsed text — DONE
+## Pretty-print
+
+### P2PP-F-1 — Re-indent a portion of a parsed text  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#17](https://github.com/openflexo-team/p2pp/issues/17)
 
 **Problem.** A text edited by hand (an FML file in the FML editor) ends up with an indentation that no longer follows its structure, and
 nothing in p2pp could restore it without reformatting the whole text and losing comments and layout.
@@ -50,7 +54,9 @@ text is parsed into a unit of its own, the model is not touched; a text that doe
   separate tokens and are aligned.
 - The editor action was compiled (javac and ECJ) but not run in the application.
 
-## P2PP-F-2 — Keep the parsed text of a value while it does not change — DONE
+### P2PP-F-2 — Keep the parsed text of a value while it does not change  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#18](https://github.com/openflexo-team/p2pp/issues/18)
 
 **Problem.** A `DynamicContents` replaces its fragment with the value of its supplier at each pretty-print: it cannot know whether the value
 changed. When the value is a normalized form of the text (an expression, a qualified name, a literal), an untouched source is rewritten
@@ -70,4 +76,3 @@ inside the preserving pretty-print (an object created by a model change): `P2PPN
 comparison with the reference value, use the normalized value.
 
 **Acceptance.** `TestKeepParsedTextWhileUnchanged` (p2pp-test); the FML invariants of openflexo-core (CORE-D-33).
-
