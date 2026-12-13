@@ -27,29 +27,6 @@ to index 0 and remove `a`.
 **Hypothesis.** The removal branch of the first item removes the prelude of the new first node, which is a new or moved node whose
 prelude is not the separator.
 
-### P2PP-D-19 — In a node with two lists of the same type, removing the last item of the first list removes what follows it  ·  `TODO`
-
-**GitHub:** [openflexo-team/p2pp#21](https://github.com/openflexo-team/p2pp/issues/21)
-
-**Symptom.** `BNormalOperationNode` builds the return values then the parameters of an operation, both `BExpression`:
-the parsed children of the first list include those of the second. Removing `r2` from `r1, r2 <-- op(p)` is not seen as removing the
-last item, and the general branch removes from the prelude `,` through the postlude ` <-- `: `r1op(p)`. Symmetrically, removing the
-first parameter when there are return values removes `(`: `op, p2)`. Same shape in `BRefinedOperationNode`,
-`BAssignSubstitutionNode` and `BFunctionExpressionNode` (whose identifier is a `BExpression` child too: removing the first argument of
-`f(a, b, c)` gives `f, b, c)`, and replacing the only argument of `f(a)` gives `f()(z)`).
-
-**Verified.** By reading (second review of P2PP-D-16), then by a run of the review of P2PP-D-17 (2026-12-11, probes B05, B05b, B07,
-B09 on formod): `lastParsedNodes` holds every parsed child of the parent node
-whose type is the type of the list, so "first" and "last" are computed over both lists.
-
-**Reproduced in p2pp (2026-12-13, P2PP-F-3 step 1).** Mini has a node with two lists of the same type: the results and the parameters
-of a method (`method r, s <- m(a : int);`). The matrices show it: adding a first result writes it among the parameters
-(`m(a : int, b : stringgen <- )`), adding a first parameter to a method with results writes it among the results
-(`u <- gen : intn()`), removing the last result takes ` <- ` (`rm(a : int)`). 14 cases of the matrix of single edits and 66 of the
-matrix of pairs (`matrix-known-defects.txt`, `pair-matrix-known-defects.txt` of `p2pp-test`).
-
-**How to reproduce.** To write: a B operation with two return values, remove the last one (formod `b-ta-test`).
-
 ### P2PP-D-20 — Replacing every item of a delimited list writes the new items after a second opening  ·  `TODO`
 
 **GitHub:** [openflexo-team/p2pp#22](https://github.com/openflexo-team/p2pp/issues/22)
@@ -84,6 +61,8 @@ last slot.
 
 ### P2PP-D-22 — Re-indenting a delimited list written on several rows misplaces its rows  ·  `TODO`
 
+**GitHub:** [openflexo-team/p2pp#25](https://github.com/openflexo-team/p2pp/issues/25)
+
 **Symptom.** In Mini, the initial values of a field written on several rows, with a comment above the first one:
 
 ```
@@ -115,6 +94,8 @@ opens it, the closing delimiter at the depth of that row?), and whether the brac
 
 ### P2PP-D-23 — Removing an item loses the end-of-row comment of the item before it  ·  `TODO`
 
+**GitHub:** [openflexo-team/p2pp#26](https://github.com/openflexo-team/p2pp/issues/26)
+
 **Symptom.** In a list written on several rows, removing the last item loses the comment written at the end of the row of the item
 before it, which stays. In `delimited-lists-on-rows.mini` (p2pp-test):
 
@@ -137,3 +118,19 @@ texts, cannot tell whose comment is lost.
 
 **Hypothesis.** The removal of the last item takes the separator that precedes it, here `,` and the rest of the row of `green`,
 comment included (the range from the end of `green` to the end of `blue`).
+
+### P2PP-D-24 — Removing the first item of a list separated by `,` leaves the space after it  ·  `TODO`
+
+**GitHub:** [openflexo-team/p2pp#27](https://github.com/openflexo-team/p2pp/issues/27)
+
+**Symptom.** In a B list whose separator is declared `","` and written `", "` in the source, removing the first item leaves the space
+that followed the separator: `r1, r2 <-- op(p1)` without `r1` gives `\t r2 <-- op(p1)`; `x, y := 1, 2` without `x` gives `op =  y := ...`,
+without `1` on the right side `:=  2`.
+
+**Verified.** 2026-12-13, by the review of the fix of P2PP-D-19 (probe on formod `b-ta-test`, scratchpad: 3 of 8 cases fail), before and
+after that fix. The matrices of Mini and the B tests do not see it: their separators are written exactly as declared (`", "`).
+
+**How to reproduce.** In formod `b-ta-test`: parse `r1, r2 <-- op(p1) = skip`, remove the first return value, print.
+
+**Hypothesis.** The removal of the first item removes the separator of the next item as found by its declared text (`","`), not the
+whitespace the source writes after it. The zone update of P2PP-F-3 (step 2, delivery 2) should fix it by construction.

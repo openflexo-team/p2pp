@@ -1,6 +1,2 @@
 # Groups of the single-edit matrix that show a known defect of p2pp-core (KNOWN_DEFECTS.md): signature, then the defects.
-# Measured 2026-12-13 (P2PP-F-3, step 1); TestMiniMatrixMeasure writes the current measure in build/matrix-measure.txt.
-add-param/empty  P2PP-D-19
-add-result/empty  P2PP-D-19
-remove-param/first  P2PP-D-19
-remove-result/last  P2PP-D-19
+# Measured 2026-12-13 (P2PP-F-3, step 2, after P2PP-D-19); TestMiniMatrixMeasure writes the current measure in build/matrix-measure.txt.

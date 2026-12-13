@@ -371,3 +371,40 @@ fml-parser). The Mini language of p2pp-test has no list of this shape. Review: o
 pass (4 before), and the edit-matrix group `remove-param/last` passes.
 
 Release changelog: Fixed: removing the last item of a delimited list (the values of a B set, the arguments of a call) no longer leaves its separator, nor the indentation of the last row of an indented list (P2PP-D-17)
+
+### P2PP-D-19 — In a node with two lists of the same type, removing the last item of the first list removes what follows it  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#21](https://github.com/openflexo-team/p2pp/issues/21)
+
+**Symptom.** `BNormalOperationNode` builds the return values then the parameters of an operation, both `BExpression`:
+the parsed children of the first list include those of the second. Removing `r2` from `r1, r2 <-- op(p)` is not seen as removing the
+last item, and the general branch removes from the prelude `,` through the postlude ` <-- `: `r1op(p)`. Symmetrically, removing the
+first parameter when there are return values removes `(`: `op, p2)`. Same shape in `BRefinedOperationNode`,
+`BAssignSubstitutionNode` and `BFunctionExpressionNode` (whose identifier is a `BExpression` child too: removing the first argument of
+`f(a, b, c)` gives `f, b, c)`, and replacing the only argument of `f(a)` gives `f()(z)`).
+
+**Verified.** By reading (second review of P2PP-D-16), then by a run of the review of P2PP-D-17 (2026-12-11, probes B05, B05b, B07,
+B09 on formod): `lastParsedNodes` holds every parsed child of the parent node
+whose type is the type of the list, so "first" and "last" are computed over both lists.
+
+**Reproduced in p2pp (2026-12-13, P2PP-F-3 step 1).** Mini has a node with two lists of the same type: the results and the parameters
+of a method (`method r, s <- m(a : int);`). The matrices show it: adding a first result writes it among the parameters
+(`m(a : int, b : stringgen <- )`), adding a first parameter to a method with results writes it among the results
+(`u <- gen : intn()`), removing the last result takes ` <- ` (`rm(a : int)`). 14 cases of the matrix of single edits and 66 of the
+matrix of pairs (`matrix-known-defects.txt`, `pair-matrix-known-defects.txt` of `p2pp-test`).
+
+**Cause.** `ChildrenContents` took as its parsed children every child of the parent node whose object has the type of the list
+(`TypeUtils.isOfType`): two lists of the same type in one node shared their children. The first and the last items, and the insertion
+point, were then those of the other list.
+
+**Fixed (2026-12-13, P2PP-F-3 step 2, delivery 1).** When the pretty-print is prepared, the model being the parsed one, a list takes as
+its parsed children the direct children of the parent node whose object it holds, in the order of the source
+(`ChildrenContents.attachParsedNodes`); the value computed at construction, kept for a list never prepared (under a condition false when
+parsed), is filtered the same way.
+
+**Tests.** `TestBTwoListsOfOneType` (formod `b-ta-test`: last return value removed, first parameter removed, only parameter replaced,
+first argument of a call removed, only argument replaced), which fails 5 of 5 without the fix; the matrices of Mini (results and
+parameters of a method): 14 of 1121 single edits and 66 of 2085 pairs wrong before, none after. Review: the moment of the attachment is
+the same as before in FML, B and Mini, and nothing prepares a node again after an edit.
+
+Release changelog: Fixed: in a node holding two lists of the same type (the return values and the parameters of a B operation, a function and its arguments), an edit of one list no longer damages the other (P2PP-D-19)

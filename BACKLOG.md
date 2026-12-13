@@ -79,6 +79,8 @@ comparison with the reference value, use the normalized value.
 
 ### P2PP-F-3 — Update a list of children as a whole  ·  `IN PROGRESS`
 
+**GitHub:** [openflexo-team/p2pp#24](https://github.com/openflexo-team/p2pp/issues/24)
+
 **Problem.** `ChildrenContents.updatePrettyPrint()` updates a parsed list by positional patches on the original text: the replacements
 and insertions of a first loop over the children of the model, then the removals of a second loop, with no common plan, and a case per
 situation (six cases of insertion, four branches of removal: adding, removing or moving at the start, the middle or the end, separator
@@ -121,6 +123,19 @@ update (P2PP-D-15 to P2PP-D-21) are all of this family; two first versions of fi
 **Acceptance.** No case of the safety net wrong; the existing suites green (p2pp-test, fml-parser, fml-cli-test, flexo-foundation-test,
 formod `b-ta-test`); an untouched list rewritten byte for byte; P2PP-D-18 to P2PP-D-21 fixed.
 
+**Decisions for step 2 (2026-12-13).**
+- A list whose items are not contiguous (an FML concept prints its properties, behaviours, nested concepts and invariants as four
+  lists, which a source may interleave; a B component its clauses and items) keeps the current positional code, with a warning in
+  strict mode listing it; the zone update applies to contiguous lists. Measure how many lists are not contiguous in the FML and B
+  sources before deciding whether one zone per run of consecutive items is worth it.
+- Two deliveries: first the attachment of the parsed children to their own list (P2PP-D-19), measured, reviewed and committed; then the
+  zone update.
+- A list with no parsed item that gets some keeps the current code (P2PP-D-13).
+
+**Delivery 1 done (2026-12-13): P2PP-D-19.** Each list attaches its own parsed children. Measure of Mini: single edits 14 -> 0 wrong
+of 1121, pairs 95 -> 42 of 2085; the 42 left are all P2PP-D-18 (a separator left in front after the original first item is removed
+with another edit). Found by the review: P2PP-D-24.
+
 **Step 1 done (2026-12-13).**
 - Mini: the initial values of a field (`field x : int = {a, b};`) and the results of a method (`method r, s <- m(a : int);`), with
   their edit commands (`add value`, `add result`), two corpus sources (`delimited-lists.mini`, `delimited-lists-on-rows.mini`) and the
@@ -149,5 +164,7 @@ several insertions at one position give the right text) and strict mode cannot t
 - the comment invariant of `EditCaseChecker` is switched off for any case with a removal, so a removal that loses the comment of a
   kept item passes (P2PP-D-23): with the segments of a list, check that only the comments owned by the removed items go;
 - the known defects are tolerated by group: a new failure inside a listed group stays hidden; per-case expectations would not;
-- strict mode is set by the test task of p2pp-test only: the FML (openflexo-core) and B (formod) test tasks do not set it yet (their
-  suites pass in strict mode, run once with an init script).
+- strict mode, set first by the test task of p2pp-test only, is set since 2026-12-13 for every test task of openflexo-core and formod
+  too (a `subprojects` block of their root `build.gradle`); their suites pass in strict mode, with no overlap: fml-parser 428,
+  fml-cli-test 183, flexo-foundation-test 784, flexo-ontology 1, fml-lsp 2, b-ta-test 217, b-ta-ui 19, formod-module 17, formod-test 32
+  (formod-rc has no test, formod-app only UI tests).

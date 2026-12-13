@@ -1,46 +1,17 @@
 # Groups of the pair matrix that show a known defect of p2pp-core (KNOWN_DEFECTS.md): signature, then the defects.
-# Measured 2026-12-13 (P2PP-F-3, step 1); TestMiniMatrixMeasure writes the current measure in build/matrix-measure.txt.
-pair-param/add-empty+add-first  P2PP-D-19
-pair-param/add-empty+add-last  P2PP-D-19
+# Measured 2026-12-13 (P2PP-F-3, step 2, after P2PP-D-19); TestMiniMatrixMeasure writes the current measure in build/matrix-measure.txt.
 pair-param/add-first+remove-middle  P2PP-D-18
-pair-param/add-last+remove-first  P2PP-D-19
-pair-param/add-middle+remove-first  P2PP-D-18 P2PP-D-19
-pair-param/move-first-to-last+remove-last  P2PP-D-19
-pair-param/move-last-to-first+remove-middle  P2PP-D-18 P2PP-D-19
-pair-param/move-middle-to-first+remove-middle  P2PP-D-19
-pair-param/remove-first+add-first  P2PP-D-18 P2PP-D-19
-pair-param/remove-first+add-last  P2PP-D-19
-pair-param/remove-first+add-middle  P2PP-D-19
-pair-param/remove-first+move-first-to-last  P2PP-D-18 P2PP-D-19
-pair-param/remove-first+move-last-to-first  P2PP-D-18 P2PP-D-19
-pair-param/remove-first+remove-first  P2PP-D-19
-pair-param/remove-first+remove-last  P2PP-D-19
-pair-param/remove-last+remove-first  P2PP-D-19
-pair-param/remove-middle+remove-first  P2PP-D-19
-pair-result/add-empty+add-first  P2PP-D-19
-pair-result/add-empty+add-last  P2PP-D-19
-pair-result/add-first+remove-last  P2PP-D-19
-pair-result/add-first+remove-middle  P2PP-D-19
-pair-result/add-last+remove-middle  P2PP-D-19
-pair-result/add-middle+remove-first  P2PP-D-19
-pair-result/add-middle+remove-last  P2PP-D-19
-pair-result/move-first-to-last+remove-first  P2PP-D-19
-pair-result/move-first-to-last+remove-middle  P2PP-D-19
-pair-result/move-last-to-first+remove-first  P2PP-D-19
-pair-result/move-last-to-first+remove-middle  P2PP-D-19
-pair-result/move-middle-to-first+remove-last  P2PP-D-19
-pair-result/remove-first+add-first  P2PP-D-19
-pair-result/remove-first+move-first-to-last  P2PP-D-19
-pair-result/remove-first+move-last-to-first  P2PP-D-19
-pair-result/remove-first+remove-last  P2PP-D-19
-pair-result/remove-last+add-first  P2PP-D-19
-pair-result/remove-last+add-last  P2PP-D-19
-pair-result/remove-last+add-middle  P2PP-D-19
-pair-result/remove-last+move-first-to-last  P2PP-D-19
-pair-result/remove-last+move-last-to-first  P2PP-D-19
-pair-result/remove-last+remove-first  P2PP-D-19
-pair-result/remove-last+remove-last  P2PP-D-19
-pair-result/remove-middle+remove-last  P2PP-D-19
+pair-param/add-middle+remove-first  P2PP-D-18
+pair-param/move-last-to-first+remove-middle  P2PP-D-18
+pair-param/remove-first+add-first  P2PP-D-18
+pair-param/remove-first+move-first-to-last  P2PP-D-18
+pair-param/remove-first+move-last-to-first  P2PP-D-18
+pair-result/add-first+remove-middle  P2PP-D-18
+pair-result/add-middle+remove-first  P2PP-D-18
+pair-result/move-last-to-first+remove-middle  P2PP-D-18
+pair-result/remove-first+add-first  P2PP-D-18
+pair-result/remove-first+move-first-to-last  P2PP-D-18
+pair-result/remove-first+move-last-to-first  P2PP-D-18
 pair-value/add-middle+remove-first  P2PP-D-18
 pair-value/move-last-to-first+remove-middle  P2PP-D-18
 pair-value/remove-first+add-first  P2PP-D-18

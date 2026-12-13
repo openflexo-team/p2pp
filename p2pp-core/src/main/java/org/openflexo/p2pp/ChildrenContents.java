@@ -94,10 +94,13 @@ public class ChildrenContents<PN, PT, CN, CT> extends PrettyPrintableContents<PN
 
 		// System.out.println("Tous les children: " + parentNode.getChildren());
 		// System.out.println("Type: " + objectType);
+		// The children of the parent node that belong to this list; replaced, when the pretty-print is prepared, by the parsed ones in the
+		// order of the source (attachParsedNodes). Two lists of the same type in one node must not share their children (P2PP-D-19)
+		List<? extends CT> objects = childrenObjects.get();
 		lastParsedNodes = new ArrayList<>();
 		for (P2PPNode<?, ?> objectNode : parentNode.getChildren()) {
-			// TODO: Y a t'il vraiment besoin de se lier à connie ici ?
-			if (TypeUtils.isOfType(objectNode.getModelObject(), objectType)) {
+			if (TypeUtils.isOfType(objectNode.getModelObject(), objectType)
+					&& (objects == null || objects.contains(objectNode.getModelObject()))) {
 				lastParsedNodes.add((P2PPNode<CN, CT>) objectNode);
 			}
 		}
@@ -499,8 +502,8 @@ public class ChildrenContents<PN, PT, CN, CT> extends PrettyPrintableContents<PN
 	 */
 	/**
 	 * Tell if the prelude of a child is the separator of this list (or only the indentation of its row): what goes when the child is
-	 * removed. Not the prelude of a first item ("(" in "f(a)"), which a child seen as the last of a node with two lists of the same type
-	 * may have (P2PP-D-19)
+	 * removed. Not the prelude of a first item ("(" in "f(a)"): a guard written when two lists of the same type in one node shared their
+	 * children (P2PP-D-19, fixed since), kept since nothing else ensures that the removed last item is not also the first one
 	 */
 	private boolean isSeparatorOrIndentation(RawSourceFragment prelude) {
 		if (prelude == null) {
@@ -676,6 +679,7 @@ public class ChildrenContents<PN, PT, CN, CT> extends PrettyPrintableContents<PN
 
 	@Override
 	public void initializePrettyPrint(P2PPNode<?, ?> rootNode, PrettyPrintContext context) {
+		attachParsedNodes();
 		handlePreludeAndPoslude(rootNode, context);
 		List<? extends CT> allObjects = childrenObjectsSupplier.get();
 		for (int i = 0; i < allObjects.size(); i++) {
@@ -689,6 +693,29 @@ public class ChildrenContents<PN, PT, CN, CT> extends PrettyPrintableContents<PN
 				logger.warning("Cannot find P2PPNode for object " + childObject);
 			}
 		}
+	}
+
+	/**
+	 * The parsed children of this list: the nodes of the objects this list holds when the pretty-print is prepared (the model as parsed),
+	 * in the order of the source. Computed at construction over all the children of the parent node whose object has the type of the list,
+	 * which mixes two lists of the same type in one node (the return values and the parameters of a B operation): the first and the last
+	 * items, and where an item goes, were those of the other list (P2PP-D-19).
+	 */
+	@SuppressWarnings("unchecked")
+	private void attachParsedNodes() {
+		List<? extends CT> objects = childrenObjectsSupplier.get();
+		if (objects == null) {
+			return;
+		}
+		ArrayList<P2PPNode<CN, CT>> attached = new ArrayList<>();
+		// the direct children of the parent node only, as the nodes of this list are
+		for (P2PPNode<?, ?> child : getParentNode().getChildren()) {
+			if (child.getLastParsedFragment() != null && objects.contains(child.getModelObject()) && !attached.contains(child)) {
+				attached.add((P2PPNode<CN, CT>) child);
+			}
+		}
+		attached.sort((n1, n2) -> n1.getLastParsedFragment().getStartPosition().compareTo(n2.getLastParsedFragment().getStartPosition()));
+		lastParsedNodes = attached;
 	}
 
 	/**
