@@ -63,11 +63,13 @@ import org.openflexo.p2pp.RawSource.RawSourcePosition;
  * meaning:
  * <ul>
  * <li>a row whose first character is a token or a separator gets the depth of that token. When it continues the row before (the
- * specification declares no line break before that token: a statement written over several rows), it is aligned on the text that follows
- * a {@code (} or a {@code [} opened on an earlier row of the statement and still open, or else indented one level more;</li>
+ * specification declares no line break before that token: a statement written over several rows), it goes back to the indentation of
+ * the row of the opening when it starts with the closing of a delimiter opened on an earlier row of the statement ({@code )}, {@code ]},
+ * {@code }}: the alignment and block delimiters of the {@link LexicalSyntax}); otherwise it is aligned on the text that follows a
+ * {@code (} or a {@code [} opened on an earlier row of the statement and still open, or else indented one level more;</li>
  * <li>a row starting a comment gets the deepest depth found between the token before it and the token after it, the empty lists in between
  * included: a comment after an opening brace, before a closing one, or alone in an empty block belongs to the block; inside a bracket left
- * open by a statement, it is aligned as a continuation row;</li>
+ * open by a statement, it is aligned as a continuation row; before a row continuing a statement, it is indented like that row;</li>
  * <li>a row inside a block comment that began on an earlier row moves with the row the comment began on, keeping its indentation relative to
  * it (the {@code  * } rows of a documentation comment, commented-out code); if it is less indented than that row, it is left as it is;</li>
  * <li>a row starting inside a token spanning several rows (a string literal), or with text no node describes, is left as it is;</li>
@@ -525,19 +527,79 @@ public class Reindenter {
 	 * bracket open, or one ending its row (the row is then indented one level more). Comments and string literals are skipped.
 	 */
 	private String alignedOnOpenBracket(int line) {
-		if (line <= 1) {
+		List<int[]> open = openDelimiters(line, syntax.getAlignmentDelimiters());
+		if (open.isEmpty()) {
 			return null;
+		}
+		int[] bracket = open.get(open.size() - 1);
+		String row = rawSource.getRow(bracket[0] - 1);
+		int text = bracket[1];
+		while (text < row.length() && Character.isWhitespace(row.charAt(text))) {
+			text++;
+		}
+		if (text >= row.length() || commentAt(at(bracket[0], text)) != null) {
+			// the bracket ends its row
+			return null;
+		}
+		StringBuilder sb = new StringBuilder(newIndentation(bracket[0]));
+		for (int c = leadingWhitespace(row); c < text; c++) {
+			sb.append(row.charAt(c) == '\t' ? '\t' : ' ');
+		}
+		return sb.toString();
+	}
+
+	/**
+	 * For a row continuing a statement and starting, at {@code column}, with the closing of a pair of delimiters (alignment or block, see
+	 * {@link LexicalSyntax#getBlockDelimiters()}) opened on an earlier row of the statement: the indentation of the row of that opening
+	 * (P2PP-D-22). Null otherwise.
+	 */
+	private String closingIndentation(int line, int column) {
+		String row = rawSource.getRow(line - 1);
+		List<String[]> pairs = new ArrayList<>(syntax.getAlignmentDelimiters());
+		pairs.addAll(syntax.getBlockDelimiters());
+		for (int k = 0; k < pairs.size(); k++) {
+			if (row.startsWith(pairs.get(k)[1], column)) {
+				List<int[]> open = openDelimiters(line, pairs);
+				for (int o = open.size() - 1; o >= 0; o--) {
+					if (open.get(o)[2] == k) {
+						// only when the row of the opening is indented from the structure: not one left as it is
+						return isIndentedFromStructure(open.get(o)[0]) ? newIndentation(open.get(o)[0]) : null;
+					}
+				}
+				return null;
+			}
+		}
+		return null;
+	}
+
+	/** True when the first character of the row is in a token, a separator or at the start of a comment */
+	private boolean isIndentedFromStructure(int line) {
+		String row = rawSource.getRow(line - 1);
+		int k = leadingWhitespace(row);
+		if (k == row.length() || startsInsideToken(line)) {
+			return false;
+		}
+		RawSourcePosition p = at(line, k);
+		if (anchorAt(p) != null) {
+			return true;
+		}
+		Comment comment = commentAt(p);
+		return comment != null && comment.start.equals(p);
+	}
+
+	/**
+	 * The delimiters of {@code pairs} opened on the rows of the statement before {@code line} and still open at its start: {row, column of
+	 * the text after the opening, index of the pair}, innermost last. Comments and string literals are skipped.
+	 */
+	private List<int[]> openDelimiters(int line, List<String[]> pairs) {
+		List<int[]> open = new ArrayList<>();
+		if (line <= 1 || pairs.isEmpty()) {
+			return open;
 		}
 		int start = line - 1;
 		while (start > 1 && !startsAStatement(start)) {
 			start--;
 		}
-		List<String[]> pairs = syntax.getAlignmentDelimiters();
-		if (pairs.isEmpty()) {
-			return null;
-		}
-		// the delimiters left open: {row, column of the text after the opening, index of the pair}
-		List<int[]> open = new ArrayList<>();
 		for (int l = start; l < line; l++) {
 			String row = rawSource.getRow(l - 1);
 			char quote = 0;
@@ -590,24 +652,7 @@ public class Reindenter {
 				}
 			}
 		}
-		if (open.isEmpty()) {
-			return null;
-		}
-		int[] bracket = open.get(open.size() - 1);
-		String row = rawSource.getRow(bracket[0] - 1);
-		int text = bracket[1];
-		while (text < row.length() && Character.isWhitespace(row.charAt(text))) {
-			text++;
-		}
-		if (text >= row.length() || commentAt(at(bracket[0], text)) != null) {
-			// the bracket ends its row
-			return null;
-		}
-		StringBuilder sb = new StringBuilder(newIndentation(bracket[0]));
-		for (int c = leadingWhitespace(row); c < text; c++) {
-			sb.append(row.charAt(c) == '\t' ? '\t' : ' ');
-		}
-		return sb.toString();
+		return open;
 	}
 
 	/** The indentation a row must have; for a row left as it is, its own */
@@ -627,8 +672,12 @@ public class Reindenter {
 			if (anchor.breakBefore) {
 				return indentation(anchor.depth);
 			}
-			// a row that continues the one before (a statement written over several rows): aligned on the text after a bracket left open,
-			// else one level more
+			// a row that continues the one before (a statement written over several rows): back to the row of the opening it closes,
+			// aligned on the text after a bracket left open, else one level more
+			String closing = closingIndentation(line, k);
+			if (closing != null) {
+				return closing;
+			}
 			String aligned = alignedOnOpenBracket(line);
 			return aligned != null ? aligned : indentation(anchor.depth + 1);
 		}
@@ -640,7 +689,22 @@ public class Reindenter {
 		if (comment.start.equals(p)) {
 			// a comment inside the brackets of a statement is aligned like the arguments around it
 			String aligned = alignedOnOpenBracket(line);
-			return aligned != null ? aligned : indentation(triviaDepth(p));
+			if (aligned != null) {
+				return aligned;
+			}
+			// a comment before a row that continues the statement is indented like that row, or one level more than a row closing a
+			// delimiter, as what that row closes (P2PP-D-22)
+			int i = lastStartingAtOrBefore(p);
+			Anchor next = i + 1 < positioned.size() ? positioned.get(i + 1) : null;
+			if (next != null && !next.breakBefore) {
+				String closing = closingIndentation(next.start().getLine(), next.start().getPos());
+				if (closing != null) {
+					return closing + unit;
+				}
+				String alignedNext = next.start().getLine() > line ? alignedOnOpenBracket(next.start().getLine()) : null;
+				return alignedNext != null ? alignedNext : indentation(next.depth + 1);
+			}
+			return indentation(triviaDepth(p));
 		}
 		// inside a block comment begun on an earlier row: it moves with that row
 		int headLine = comment.start.getLine();

@@ -44,8 +44,9 @@ import java.util.List;
 
 /**
  * What the re-indentation of a text ({@link Reindenter}) needs to know of the lexical syntax of a language, beyond its printing
- * specification: how comments are written, which pairs of delimiters a row continuing a statement is aligned in, and how string literals
- * are delimited (a delimiter inside a string literal is not one).
+ * specification: how comments are written, which pairs of delimiters a row continuing a statement is aligned in, which pairs a row
+ * closing them goes back to the row of their opening, and how string literals are delimited (a delimiter inside a string literal is not
+ * one).
  * <p>
  * A language gives its own by overriding {@link P2PPNode#getLexicalSyntax()} on its root node; {@link #C_STYLE} is the default.
  * Immutable: the {@code with...} methods return a new syntax.
@@ -55,15 +56,17 @@ public class LexicalSyntax {
 	/**
 	 * {@code //} and {@code /* ... *&#47;} comments, alignment in {@code ( )} and {@code [ ]}, string literals between {@code "} or
 	 * {@code '} with {@code \} as escape: FML, B and Mini. Braces are not alignment delimiters: a block brace is followed by a line
-	 * break, and a brace inside a statement is rare.
+	 * break, and a brace inside a statement is rare. They are block delimiters: a row of a statement starting with the brace that closes
+	 * one opened on an earlier row of the statement goes back to the indentation of that row, as {@code )} and {@code ]} do.
 	 */
 	public static final LexicalSyntax C_STYLE = new LexicalSyntax("//", "/*", "*/", Collections.emptyList(), "\"'", '\\')
-			.withAlignmentDelimiters("(", ")").withAlignmentDelimiters("[", "]");
+			.withAlignmentDelimiters("(", ")").withAlignmentDelimiters("[", "]").withBlockDelimiters("{", "}");
 
 	private final String lineComment;
 	private final String blockCommentStart;
 	private final String blockCommentEnd;
 	private final List<String[]> alignmentDelimiters;
+	private final List<String[]> blockDelimiters;
 	private final String stringDelimiters;
 	private final Character escape;
 
@@ -83,41 +86,71 @@ public class LexicalSyntax {
 	 */
 	public LexicalSyntax(String lineComment, String blockCommentStart, String blockCommentEnd, List<String[]> alignmentDelimiters,
 			String stringDelimiters, Character escape) {
+		this(lineComment, blockCommentStart, blockCommentEnd, alignmentDelimiters, Collections.emptyList(), stringDelimiters, escape);
+	}
+
+	/**
+	 * @param blockDelimiters
+	 *            pairs {open, close} that are not alignment delimiters: a row continuing a statement and starting with the closing of a
+	 *            pair opened on an earlier row of the statement goes back to the indentation of that row (as it does for an alignment
+	 *            pair)
+	 * @see #LexicalSyntax(String, String, String, List, String, Character)
+	 */
+	public LexicalSyntax(String lineComment, String blockCommentStart, String blockCommentEnd, List<String[]> alignmentDelimiters,
+			List<String[]> blockDelimiters, String stringDelimiters, Character escape) {
 		this.lineComment = lineComment;
 		this.blockCommentStart = blockCommentStart;
 		this.blockCommentEnd = blockCommentEnd;
+		this.alignmentDelimiters = pairs(alignmentDelimiters);
+		this.blockDelimiters = pairs(blockDelimiters);
+		this.stringDelimiters = stringDelimiters != null ? stringDelimiters : "";
+		this.escape = escape;
+	}
+
+	private static List<String[]> pairs(List<String[]> delimiters) {
 		List<String[]> pairs = new ArrayList<>();
-		for (String[] pair : alignmentDelimiters) {
+		for (String[] pair : delimiters) {
 			if (pair.length != 2 || pair[0] == null || pair[0].isEmpty() || pair[1] == null || pair[1].isEmpty()) {
-				throw new IllegalArgumentException("A pair of alignment delimiters is {open, close}, both non-empty");
+				throw new IllegalArgumentException("A pair of delimiters is {open, close}, both non-empty");
 			}
 			pairs.add(new String[] { pair[0], pair[1] });
 		}
-		this.alignmentDelimiters = Collections.unmodifiableList(pairs);
-		this.stringDelimiters = stringDelimiters != null ? stringDelimiters : "";
-		this.escape = escape;
+		return Collections.unmodifiableList(pairs);
 	}
 
 	/** This syntax, with one more pair of alignment delimiters ({@code withAlignmentDelimiters("{", "}")}) */
 	public LexicalSyntax withAlignmentDelimiters(String open, String close) {
 		List<String[]> pairs = new ArrayList<>(alignmentDelimiters);
 		pairs.add(new String[] { open, close });
-		return new LexicalSyntax(lineComment, blockCommentStart, blockCommentEnd, pairs, stringDelimiters, escape);
+		return new LexicalSyntax(lineComment, blockCommentStart, blockCommentEnd, pairs, blockDelimiters, stringDelimiters, escape);
 	}
 
-	/** This syntax, without any alignment: a row continuing a statement is always indented one level more */
+	/** This syntax, with one more pair of block delimiters */
+	public LexicalSyntax withBlockDelimiters(String open, String close) {
+		List<String[]> pairs = new ArrayList<>(blockDelimiters);
+		pairs.add(new String[] { open, close });
+		return new LexicalSyntax(lineComment, blockCommentStart, blockCommentEnd, alignmentDelimiters, pairs, stringDelimiters, escape);
+	}
+
+	/**
+	 * This syntax, without any alignment: a row continuing a statement is always indented one level more, a row closing a parenthesis or
+	 * a bracket too (a row closing a pair of block delimiters still goes back to the row of its opening)
+	 */
 	public LexicalSyntax withoutAlignment() {
-		return new LexicalSyntax(lineComment, blockCommentStart, blockCommentEnd, Collections.emptyList(), stringDelimiters, escape);
+		return new LexicalSyntax(lineComment, blockCommentStart, blockCommentEnd, Collections.emptyList(), blockDelimiters, stringDelimiters,
+				escape);
 	}
 
 	/** This syntax, with other comments (any may be null) */
 	public LexicalSyntax withComments(String lineComment, String blockCommentStart, String blockCommentEnd) {
-		return new LexicalSyntax(lineComment, blockCommentStart, blockCommentEnd, alignmentDelimiters, stringDelimiters, escape);
+		return new LexicalSyntax(lineComment, blockCommentStart, blockCommentEnd, alignmentDelimiters, blockDelimiters, stringDelimiters,
+				escape);
 	}
 
 	/** This syntax, with other string literals */
 	public LexicalSyntax withStrings(String stringDelimiters, Character escape) {
-		return new LexicalSyntax(lineComment, blockCommentStart, blockCommentEnd, alignmentDelimiters, stringDelimiters, escape);
+		return new LexicalSyntax(lineComment, blockCommentStart, blockCommentEnd, alignmentDelimiters, blockDelimiters, stringDelimiters,
+				escape);
 	}
 
 	public String getLineComment() {
@@ -135,6 +168,11 @@ public class LexicalSyntax {
 	/** Pairs {open, close} */
 	public List<String[]> getAlignmentDelimiters() {
 		return alignmentDelimiters;
+	}
+
+	/** Pairs {open, close} */
+	public List<String[]> getBlockDelimiters() {
+		return blockDelimiters;
 	}
 
 	public String getStringDelimiters() {

@@ -85,15 +85,15 @@ public final class ListZone {
 
 	/**
 	 * The layout of a list, for the comments that move into a segment of one row: a line comment ends its row, so what follows it goes to
-	 * the next row, with the indentation of the row of the list ({@link #rowIndent}, before what closes the list) or of an item
-	 * ({@link #itemIndent}, before the next item)
+	 * the next row, with the indentation of what follows the list ({@link #endIndent}: the row of the list before a delimiter that closes
+	 * it, one level more before what continues the statement) or of an item ({@link #itemIndent}, before the next item)
 	 */
 	public static final class Layout {
-		final String rowIndent;
+		final String endIndent;
 		final String itemIndent;
 
-		public Layout(String rowIndent, String itemIndent) {
-			this.rowIndent = rowIndent == null ? "" : rowIndent;
+		public Layout(String endIndent, String itemIndent) {
+			this.endIndent = endIndent == null ? "" : endIndent;
 			this.itemIndent = itemIndent == null ? "" : itemIndent;
 		}
 	}
@@ -216,12 +216,12 @@ public final class ListZone {
 			StringBuilder sb = new StringBuilder();
 			if (!trailingComment.isEmpty()) {
 				if (role == Role.END) {
-					// before what closes the list: "red // c" then "}" on the next row
+					// before what follows the list: "red // c" then "}" (or " <- ...") on the next row
 					sb.append(trailingComment);
 					if (rowEndsAfter && firstRow.trim().isEmpty()) {
 						return sb.toString();
 					}
-					sb.append('\n').append(layout != null ? layout.rowIndent : "").append(firstRow.replaceAll("^\\s+", ""));
+					sb.append('\n').append(layout != null ? layout.endIndent : "").append(firstRow.replaceAll("^\\s+", ""));
 					return sb.toString();
 				}
 				sb.append(firstRow.replaceAll("\\s+$", "")).append(trailingComment).append('\n');

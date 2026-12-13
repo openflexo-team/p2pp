@@ -613,12 +613,43 @@ public class ChildrenContents<PN, PT, CN, CT> extends PrettyPrintableContents<PN
 		startSegment.startsAfterIndentation = clampedIndentation;
 		ListZone.Segment endSegment = ListZone.Segment.parse(endText, ListZone.Role.END);
 		endSegment.rowEndsAfter = zoneEnd.getPos() >= raw.getRow(zoneEnd.getLine() - 1).length();
-		// the indentation of the row that opens the list (where what closes it goes back to)
+		// the indentation of the row that opens the list: a delimiter closing the list goes back to it, what continues the statement
+		// after the list is one level more, as the reindenter does (P2PP-D-22)
 		String rowIndent = leadingWhitespace(raw.getRow(unclampedStart.getLine() - 1));
-		ListZone.Layout layout = new ListZone.Layout(rowIndent, indentString != null && !indentString.isEmpty() ? indentString : rowIndent + "\t");
+		String itemIndent = indentString != null && !indentString.isEmpty() ? indentString : rowIndent + "\t";
+		// what follows the list, inside its zone or after it (a list whose postlude is empty, closed by the static contents after it)
+		String rest = raw.makeFragment(zoneEnd, raw.getEndPosition()).getRawText();
+		String afterList = skipLayoutAndComments(endText + rest.substring(0, Math.min(rest.length(), 4096)), syntax);
+		String unit = root.makePrettyPrintContext().derive(Indentation.Indent).getResultingIndentation();
+		boolean closes = false;
+		List<String[]> pairs = new ArrayList<>(syntax.getAlignmentDelimiters());
+		pairs.addAll(syntax.getBlockDelimiters());
+		for (String[] pair : pairs) {
+			closes |= afterList.startsWith(pair[1]);
+		}
+		ListZone.Layout layout = new ListZone.Layout(closes ? rowIndent : rowIndent + unit, itemIndent);
 		String text = ListZone.rebuild(startSegment, gaps, endSegment, items, ListZone.Segment.parse(separator, ListZone.Role.GAP), layout);
 		derivedRawSource.replace(raw.makeFragment(zoneStart, zoneEnd), text);
 		return true;
+	}
+
+	/** The text after its leading layout and comments */
+	private static String skipLayoutAndComments(String text, LexicalSyntax syntax) {
+		String rest = text;
+		while (true) {
+			rest = rest.replaceAll("^\\s+", "");
+			if (syntax.getLineComment() != null && rest.startsWith(syntax.getLineComment())) {
+				int end = rest.indexOf('\n');
+				rest = end < 0 ? "" : rest.substring(end);
+			}
+			else if (syntax.getBlockCommentStart() != null && syntax.getBlockCommentEnd() != null && rest.startsWith(syntax.getBlockCommentStart())) {
+				int end = rest.indexOf(syntax.getBlockCommentEnd(), syntax.getBlockCommentStart().length());
+				rest = end < 0 ? "" : rest.substring(end + syntax.getBlockCommentEnd().length());
+			}
+			else {
+				return rest;
+			}
+		}
 	}
 
 	private static String leadingWhitespace(String row) {

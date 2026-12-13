@@ -475,6 +475,63 @@ an FML behaviour), which fails without the change.
 
 Release changelog: Fixed: removing the last item of a list while another is moved to the front keeps the separators between the items (P2PP-D-21)
 
+### P2PP-D-22 — Re-indenting a delimited list written on several rows misplaces its rows  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#25](https://github.com/openflexo-team/p2pp/issues/25)
+
+**Symptom.** In Mini, the initial values of a field written on several rows, with a comment above the first one:
+
+```
+		field c : int = {
+			// the first one
+			red,
+			green, // the second one
+			blue
+		};
+```
+
+are re-indented with the comment at two tabs, the values at three and the closing `};` at three, where the source has two: the
+comment and the value it precedes are no longer aligned, and the closing brace is not at the depth of the field.
+
+**Verified.** 2026-12-13 (P2PP-F-3 step 1): `TestMiniReindent.theResultOfAnyTextIsCanonical` on the corpus file
+`delimited-lists-on-rows.mini` (`row 8 has 3 tabs, 2 expected`). The list is not indented by its node (`Indentation.DoNotIndent`); the
+depth of the rows inside its braces is not given by any `Indent` contents.
+
+A second cause shows once these rows are put right by hand (review of step 1 of P2PP-F-3): the results of a method written on two rows
+(`method r, // first result` then `s <- m(a : int);`) get three tabs on their second row, two expected. The tolerance of the test
+(`KNOWN_REINDENT_DEFECTS` of `TestMiniReindent`) covers the whole file, both causes, and never reports a fix.
+
+**How to reproduce.** `./gradlew :p2pp-test:test --tests '*TestMiniReindent'`.
+
+**Decided with the user (2026-12-13).** A row continuing a statement and starting with the closing of a delimiter opened on an earlier
+row of the statement goes back to the indentation of that row, for `)` and `]` as for `}`. The continuation rule of the reindenter (one
+level more) stays: the canonical layout of Mini used by the test did not know rows continuing a statement, and was the side to change.
+
+**Cause.** Three, of which one in the test. The reindenter gave a continuation row one level more even when it closes the brace that
+opened it (`};`), and gave a comment row the depth of the tokens around it, not that of the continuation row it precedes. The oracle of
+the test (`MiniLayout`) counted only braces, so the continued header of a method (`s <- m(a : int);`) was reported at the wrong depth.
+
+**Fixed (2026-12-13).** `LexicalSyntax` has block delimiters besides alignment delimiters (`{ }` in C style). In the `Reindenter`, a
+continuation row starting with the closing of an alignment or block delimiter opened on an earlier row of the statement gets the
+indentation of the row of its opening, unless that row is itself left as it is; a comment row before a continuation row is indented
+like it, or one level more than a closing row (as what it closes). `MiniLayout` gives the rows continuing a statement one level more
+than its first row, and a row closing initial values, a parenthesis or a bracket opened in the statement the level of that row. Once
+the corpus file became canonical, the matrices checked the layout of the edits of its lists, and showed that the zone update
+(P2PP-F-3) put what continues a statement after a list (` <- m(...)`), moved to a new row behind an end-of-row comment, at the depth of
+the row of the list: it now gets one level more (the indentation unit of the language), a closing delimiter (in the zone or right
+after it, as the `)` of the parameters) keeping the depth of that row.
+
+**Tests.** `TestMiniReindent.theResultOfAnyTextIsCanonical`, without tolerance; `aClosingRowGoesBackToTheRowOfItsOpening` (new); the
+Mini matrices on `delimited-lists-on-rows.mini`, now canonical (14 cases of moved or removed results, before the zone change);
+`aCommentBeforeAClosingRowIsIndentedLikeWhatItCloses` and `aClosingParenthesisAfterAnEditedListIsAtTheRowOfItsOpening`, from the
+review of the fix (the second one was a regression of its first version).
+
+**Left as it is.** A row moved behind an end-of-row comment by the zone update is not aligned on an open bracket (the reindenter
+aligns it). A `{` of initial values alone on its row (`field c : int =` then `{`) is text that no node describes: its row and the rows
+closing it keep a continuation indentation, as before.
+
+Release changelog: Fixed: re-indenting puts a closing `}`, `)` or `]` back at the depth of the row that opened it, and a comment at the depth of the row it precedes (P2PP-D-22)
+
 ### P2PP-D-23 — Removing an item loses the end-of-row comment of the item before it  ·  `DONE`
 
 **GitHub:** [openflexo-team/p2pp#26](https://github.com/openflexo-team/p2pp/issues/26)

@@ -77,7 +77,7 @@ comparison with the reference value, use the normalized value.
 
 **Acceptance.** `TestKeepParsedTextWhileUnchanged` (p2pp-test); the FML invariants of openflexo-core (CORE-D-33).
 
-### P2PP-F-3 — Update a list of children as a whole  ·  `IN PROGRESS`
+### P2PP-F-3 — Update a list of children as a whole  ·  `DONE`
 
 **GitHub:** [openflexo-team/p2pp#24](https://github.com/openflexo-team/p2pp/issues/24)
 
@@ -151,6 +151,12 @@ Both are covered by the scenarios of `comments.p2pt` marked `P2PP-F-3 known limi
 
 **Not contiguous lists** (positional code, warning in strict mode): some lists of `VirtualModelNode` and `FlexoConceptNode` in the FML
 suites (a property written after a behaviour), none in B.
+
+**Resolution (2026-12-13).** Done with the user's agreement: a parsed list is updated as one zone when it is contiguous, as one
+positional update otherwise; the safety net (Mini matrices of single edits and pairs, strict mode in the FML and B suites) is in place
+and green. Accepted as they are: the three limits above (comments above the first item, block comments over several rows, lists that
+are not contiguous), each one keeping the former behaviour. Left apart: P2PP-D-22 (the reindenter). A further step on the lists that
+are not contiguous would be a new entry.
 
 **Step 1 done (2026-12-13).**
 - Mini: the initial values of a field (`field x : int = {a, b};`) and the results of a method (`method r, s <- m(a : int);`), with

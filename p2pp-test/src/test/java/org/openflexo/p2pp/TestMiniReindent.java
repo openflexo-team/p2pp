@@ -13,9 +13,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.junit.Test;
-import org.openflexo.p2pp.testing.KnownDefects;
 import org.openflexo.p2pp.mini.MiniCorpus;
 import org.openflexo.p2pp.mini.MiniDocument;
+import org.openflexo.p2pp.mini.MiniEdits;
 import org.openflexo.p2pp.mini.MiniLayout;
 import org.openflexo.p2pp.mini.MiniParseException;
 
@@ -90,9 +90,6 @@ public class TestMiniReindent {
 		}
 	}
 
-	/** The sources of the corpus whose re-indentation shows a known defect */
-	private static final Map<String, String> KNOWN_REINDENT_DEFECTS = Map.of("delimited-lists-on-rows.mini", "P2PP-D-22");
-
 	@Test
 	public void theResultOfAnyTextIsCanonical() throws Exception {
 		// the sources that keep several braces on a row cannot be canonical by re-indentation alone
@@ -100,10 +97,6 @@ public class TestMiniReindent {
 			String result = reindent(e.getValue());
 			String violation = MiniLayout.violation(result);
 			if (violation == null || !violation.contains("several braces") && !violation.contains("double or a trailing space")) {
-				if (violation != null && KNOWN_REINDENT_DEFECTS.containsKey(e.getKey()) && KnownDefects.areTolerated()) {
-					KnownDefects.register(KNOWN_REINDENT_DEFECTS.get(e.getKey()), "TestMiniReindent.theResultOfAnyTextIsCanonical:" + e.getKey());
-					continue;
-				}
 				assertNull(e.getKey() + "\n" + show(result), violation);
 			}
 		}
@@ -299,6 +292,74 @@ public class TestMiniReindent {
 				"\t}", //
 				"}");
 		assertEquals(show(expected), show(reindent(source)));
+	}
+
+	@Test
+	public void aClosingRowGoesBackToTheRowOfItsOpening() throws MiniParseException {
+		String source = String.join("\n", //
+				"unit U {", //
+				"concept A {", //
+				"field c : int = {", //
+				"// the first one", //
+				"red,", //
+				"green", //
+				"};", //
+				"method m(", //
+				"a : int", //
+				");", //
+				"method n(a : int,", //
+				"b : string", //
+				"  );", //
+				"}", //
+				"}");
+		// P2PP-D-22: a row closing a brace or a bracket opened on an earlier row of the statement goes back to the indentation of that row; a
+		// comment before a row continuing the statement is indented like that row
+		String expected = String.join("\n", //
+				"unit U {", //
+				"\tconcept A {", //
+				"\t\tfield c : int = {", //
+				"\t\t\t// the first one", //
+				"\t\t\tred,", //
+				"\t\t\tgreen", //
+				"\t\t};", //
+				"\t\tmethod m(", //
+				"\t\t\ta : int", //
+				"\t\t);", //
+				"\t\tmethod n(a : int,", //
+				"\t\t         b : string", //
+				"\t\t);", //
+				"\t}", //
+				"}");
+		assertEquals(show(expected), show(reindent(source)));
+	}
+
+	@Test
+	public void aCommentBeforeAClosingRowIsIndentedLikeWhatItCloses() throws MiniParseException {
+		String source = String.join("\n", "unit U {", "concept A {", "field c : int = {", "red,", "green", "// after the last value", "};",
+				"}", "}");
+		String expected = String.join("\n", "unit U {", "\tconcept A {", "\t\tfield c : int = {", "\t\t\tred,", "\t\t\tgreen",
+				"\t\t\t// after the last value", "\t\t};", "\t}", "}");
+		assertEquals(show(expected), show(reindent(source)));
+	}
+
+	@Test
+	public void aClosingParenthesisAfterAnEditedListIsAtTheRowOfItsOpening() throws Exception {
+		// the list of parameters ends before the static ")": it moves to a new row behind the comment, back to the row of the method
+		for (String edit : new String[] { "remove A.m.b", "move A.m.a to 1" }) {
+			MiniDocument document = MiniDocument.parse(String.join("\n", "unit U {", "\tconcept A {", "\t\tmethod m(a : int, // ca",
+					"\t\t\tb : string);", "\t}", "}"));
+			MiniEdits.apply(document.getUnit(), edit);
+			String derived = document.derived();
+			// the row of ")" is where the reindenter puts it (the other rows keep the layout of the source, not aligned on the bracket)
+			String[] derivedRows = rows(derived);
+			String[] reindentedRows = rows(reindent(derived));
+			for (int r = 0; r < derivedRows.length; r++) {
+				if (derivedRows[r].trim().startsWith(")")) {
+					assertEquals(edit, show(reindentedRows[r]), show(derivedRows[r]));
+				}
+			}
+			assertNull(edit + "\n" + show(derived), MiniLayout.violation(derived));
+		}
 	}
 
 	@Test
