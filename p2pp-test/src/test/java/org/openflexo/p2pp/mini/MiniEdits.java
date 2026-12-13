@@ -13,6 +13,7 @@ import org.openflexo.p2pp.mini.MiniModel.Method;
 import org.openflexo.p2pp.mini.MiniModel.Param;
 import org.openflexo.p2pp.mini.MiniModel.TypeRef;
 import org.openflexo.p2pp.mini.MiniModel.Unit;
+import org.openflexo.p2pp.mini.MiniModel.Value;
 
 /**
  * The edit commands of the scenarios: changes of a Mini model, applied to the model of a parsed document (never to its nodes: p2pp must
@@ -31,11 +32,14 @@ import org.openflexo.p2pp.mini.MiniModel.Unit;
  * add field CONCEPT NAME : TYPE [at N]
  * add method CONCEPT NAME ( [p : T, ...] ) [at N]
  * add param PATH NAME : TYPE [at N]
+ * add result PATH NAME [at N]          (a result of a method, written before its name: r, s <- m(...))
+ * add value PATH NAME [at N]           (an initial value of a field: field x : int = {a, b};)
  * remove PATH
  * move PATH to N                        (N: index in the list once the element is taken out)
  * </pre>
  *
- * A PATH is {@code unit}, {@code A} (a concept), {@code A.x} (a member of A) or {@code A.m.p} (a parameter of the method m of A). Indexes
+ * A PATH is {@code unit}, {@code A} (a concept), {@code A.x} (a member of A), {@code A.m.p} (a parameter or a result of the method m of A)
+ * or {@code A.x.v} (a value of the field x of A). Indexes
  * start at 0; without {@code at}, an element is added at the end.
  */
 public final class MiniEdits {
@@ -56,6 +60,8 @@ public final class MiniEdits {
 	private static final Pattern ADD_FIELD = Pattern.compile("add field " + ID + " " + ID + " : " + ID + AT);
 	private static final Pattern ADD_METHOD = Pattern.compile("add method " + ID + " " + ID + " ?\\(([^)]*)\\)" + AT);
 	private static final Pattern ADD_PARAM = Pattern.compile("add param " + PATH + " " + ID + " : " + ID + AT);
+	private static final Pattern ADD_RESULT = Pattern.compile("add result " + PATH + " " + ID + AT);
+	private static final Pattern ADD_VALUE = Pattern.compile("add value " + PATH + " " + ID + AT);
 	private static final Pattern REMOVE = Pattern.compile("remove " + PATH);
 	private static final Pattern MOVE = Pattern.compile("move " + PATH + " to (\\d+)");
 
@@ -75,6 +81,9 @@ public final class MiniEdits {
 			}
 			else if (target instanceof Member) {
 				((Member) target).setName(name);
+			}
+			else if (target instanceof Value) {
+				((Value) target).setName(name);
 			}
 			else {
 				((Param) target).setName(name);
@@ -162,6 +171,20 @@ public final class MiniEdits {
 			}
 			insert(((Method) target).getParams(), new Param(m.group(2), m.group(3)), m.group(4));
 		}
+		else if ((m = ADD_RESULT.matcher(command)).matches()) {
+			Object target = resolve(unit, m.group(1));
+			if (!(target instanceof Method)) {
+				throw new IllegalArgumentException("'" + m.group(1) + "' is not a method");
+			}
+			insert(((Method) target).getResults(), new Param(m.group(2), null), m.group(3));
+		}
+		else if ((m = ADD_VALUE.matcher(command)).matches()) {
+			Object target = resolve(unit, m.group(1));
+			if (!(target instanceof Field)) {
+				throw new IllegalArgumentException("'" + m.group(1) + "' is not a field");
+			}
+			insert(((Field) target).getValues(), new Value(m.group(2)), m.group(3));
+		}
 		else if ((m = REMOVE.matcher(command)).matches()) {
 			Object target = resolve(unit, m.group(1));
 			if (!list(unit, m.group(1)).remove(target)) {
@@ -234,7 +257,11 @@ public final class MiniEdits {
 			return (List<Object>) (List<?>) ((Concept) parent).getMembers();
 		}
 		if (parent instanceof Method) {
-			return (List<Object>) (List<?>) ((Method) parent).getParams();
+			Method method = (Method) parent;
+			return (List<Object>) (List<?>) (method.getResults().contains(resolve(unit, path)) ? method.getResults() : method.getParams());
+		}
+		if (parent instanceof Field) {
+			return (List<Object>) (List<?>) ((Field) parent).getValues();
 		}
 		throw new IllegalArgumentException("'" + path + "' is not in a list");
 	}
@@ -247,7 +274,12 @@ public final class MiniEdits {
 			return ((Concept) o).getMembers();
 		}
 		if (o instanceof Method) {
-			return ((Method) o).getParams();
+			List<Object> returned = new ArrayList<>(((Method) o).getResults());
+			returned.addAll(((Method) o).getParams());
+			return returned;
+		}
+		if (o instanceof Field) {
+			return ((Field) o).getValues();
 		}
 		return new ArrayList<>();
 	}
@@ -258,6 +290,9 @@ public final class MiniEdits {
 		}
 		if (o instanceof Member) {
 			return ((Member) o).getName();
+		}
+		if (o instanceof Value) {
+			return ((Value) o).getName();
 		}
 		return ((Param) o).getName();
 	}

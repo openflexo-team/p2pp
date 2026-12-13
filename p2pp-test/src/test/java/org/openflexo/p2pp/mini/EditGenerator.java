@@ -12,6 +12,7 @@ import org.openflexo.p2pp.mini.MiniModel.Member;
 import org.openflexo.p2pp.mini.MiniModel.Method;
 import org.openflexo.p2pp.mini.MiniModel.Param;
 import org.openflexo.p2pp.mini.MiniModel.Unit;
+import org.openflexo.p2pp.mini.MiniModel.Value;
 
 /**
  * Generates every atomic edit of the model of a Mini source, with its position class: rename each object (to a shorter and a longer
@@ -35,6 +36,147 @@ public final class EditGenerator {
 		EditGenerator g = new EditGenerator(sourceName, source);
 		g.generate(MiniDocument.parse(source).getUnit());
 		return g.cases;
+	}
+
+	/**
+	 * Generates the pairs of edits of one list applied in the same update (P2PP-F-3): on every list of the source (concepts, members,
+	 * parameters, results, values), a first edit among adding at the first, middle and last position, removing the first, middle and last
+	 * item, moving the first to the end, the last to the front and a middle one to the front, then a second edit of the same kinds on the
+	 * list as the first one left it. Each case is grouped by list and pair of edits ({@code pair-param / remove-last+add-first}).
+	 */
+	public static List<EditCase> generatePairs(String sourceName, String source) throws MiniParseException {
+		EditGenerator g = new EditGenerator(sourceName, source);
+		g.generatePairs(MiniDocument.parse(source).getUnit());
+		return g.cases;
+	}
+
+	/** A list of the model, as the edit commands address it */
+	private static final class ListRef {
+		final String kind;
+		/** Path of the object holding the list, null for the concepts of the unit */
+		final String owner;
+		final List<String> names;
+
+		ListRef(String kind, String owner, List<String> names) {
+			this.kind = kind;
+			this.owner = owner;
+			this.names = names;
+		}
+
+		String path(String name) {
+			return owner == null ? name : owner + "." + name;
+		}
+
+		String add(String name, int index) {
+			switch (kind) {
+				case "concept":
+					return "add concept " + name + " at " + index;
+				case "member":
+					return "add field " + owner + " " + name + " : int at " + index;
+				case "param":
+					return "add param " + owner + " " + name + " : int at " + index;
+				case "result":
+					return "add result " + owner + " " + name + " at " + index;
+				default:
+					return "add value " + owner + " " + name + " at " + index;
+			}
+		}
+
+		String newName(int n) {
+			String base = kind.equals("concept") ? "Gen" : "gen";
+			return n == 1 ? base : base + n;
+		}
+	}
+
+	/** One edit of a list: its label, its command, and the names of the list after it */
+	private static final class ListEdit {
+		final String label;
+		final String command;
+		final List<String> after;
+
+		ListEdit(String label, String command, List<String> after) {
+			this.label = label;
+			this.command = command;
+			this.after = after;
+		}
+	}
+
+	private static List<ListEdit> listEdits(ListRef list, List<String> names, int generated) {
+		List<ListEdit> returned = new ArrayList<>();
+		int n = names.size();
+		String newName = list.newName(generated);
+		for (int index : distinct(0, n / 2, n)) {
+			if (index == n / 2 && index != 0 && index != n || index == 0 || index == n) {
+				List<String> after = new ArrayList<>(names);
+				after.add(index, newName);
+				returned.add(new ListEdit("add-" + addPosition(n, index), list.add(newName, index), after));
+			}
+		}
+		if (n > 0) {
+			for (int index : distinct(0, n / 2, n - 1)) {
+				List<String> after = new ArrayList<>(names);
+				after.remove(index);
+				returned.add(new ListEdit("remove-" + removePosition(n, index), "remove " + list.path(names.get(index)), after));
+			}
+		}
+		if (n >= 2) {
+			returned.add(move(list, names, 0, n - 1, "move-first-to-last"));
+			returned.add(move(list, names, n - 1, 0, "move-last-to-first"));
+		}
+		if (n >= 3) {
+			returned.add(move(list, names, n / 2, 0, "move-middle-to-first"));
+		}
+		return returned;
+	}
+
+	private static ListEdit move(ListRef list, List<String> names, int from, int to, String label) {
+		List<String> after = new ArrayList<>(names);
+		String name = after.remove(from);
+		after.add(to, name);
+		return new ListEdit(label, "move " + list.path(name) + " to " + to, after);
+	}
+
+	/** The values, without repetition, in their order */
+	private static List<Integer> distinct(int... values) {
+		List<Integer> returned = new ArrayList<>();
+		for (int v : values) {
+			if (v >= 0 && !returned.contains(v)) {
+				returned.add(v);
+			}
+		}
+		return returned;
+	}
+
+	private void generatePairs(Unit unit) {
+		List<ListRef> lists = new ArrayList<>();
+		List<String> concepts = new ArrayList<>();
+		for (Concept c : unit.getConcepts()) {
+			concepts.add(c.getName());
+		}
+		lists.add(new ListRef("concept", null, concepts));
+		for (Concept c : unit.getConcepts()) {
+			List<String> members = new ArrayList<>();
+			for (Member m : c.getMembers()) {
+				members.add(m.getName());
+				String path = c.getName() + "." + m.getName();
+				if (m instanceof Method) {
+					lists.add(new ListRef("param", path, paramNames(((Method) m).getParams())));
+					lists.add(new ListRef("result", path, paramNames(((Method) m).getResults())));
+				}
+				else {
+					lists.add(new ListRef("value", path, names(((Field) m).getValues())));
+				}
+			}
+			lists.add(new ListRef("member", c.getName(), members));
+		}
+		for (ListRef list : lists) {
+			for (ListEdit first : listEdits(list, list.names, 1)) {
+				for (ListEdit second : listEdits(list, first.after, 2)) {
+					cases.add(new EditCase(sourceName, source, "pair-" + list.kind, first.label + "+" + second.label,
+							Arrays.asList(first.command, second.command), null));
+				}
+			}
+		}
 	}
 
 	private void add(String kind, String position, String edit, String inverse) {
@@ -96,6 +238,16 @@ public final class EditGenerator {
 
 		// Members of the concepts
 		for (Concept c : unit.getConcepts()) {
+			// Values of the fields and results of the methods: delimited lists, and a second list of the same type in a node
+			for (Member member : c.getMembers()) {
+				String mpath = c.getName() + "." + member.getName();
+				if (member instanceof Field) {
+					listSingles("value", mpath, names(((Field) member).getValues()), i -> "add value " + mpath + " gen at " + i);
+				}
+				else {
+					listSingles("result", mpath, paramNames(((Method) member).getResults()), i -> "add result " + mpath + " gen at " + i);
+				}
+			}
 			int m = c.getMembers().size();
 			for (int i = 0; i <= m; i++) {
 				String pos = addPosition(m, i);
@@ -126,6 +278,36 @@ public final class EditGenerator {
 				}
 			}
 		}
+	}
+
+	/** Add at every index, remove each item, move each item, rename each item of a list (values and results) */
+	private void listSingles(String kind, String owner, List<String> names, java.util.function.IntFunction<String> add) {
+		int n = names.size();
+		for (int i = 0; i <= n; i++) {
+			add("add-" + kind, addPosition(n, i), add.apply(i), "remove " + owner + ".gen");
+		}
+		for (int i = 0; i < n; i++) {
+			String path = owner + "." + names.get(i);
+			add("remove-" + kind, removePosition(n, i), "remove " + path, null);
+			moves("move-" + kind, path, n, i);
+			renames(path, owner, names.get(i));
+		}
+	}
+
+	private static List<String> names(List<Value> values) {
+		List<String> returned = new ArrayList<>();
+		for (Value v : values) {
+			returned.add(v.getName());
+		}
+		return returned;
+	}
+
+	private static List<String> paramNames(List<Param> params) {
+		List<String> returned = new ArrayList<>();
+		for (Param p : params) {
+			returned.add(p.getName());
+		}
+		return returned;
 	}
 
 	private static String parentPath(String path) {

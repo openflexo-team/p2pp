@@ -76,3 +76,78 @@ inside the preserving pretty-print (an object created by a model change): `P2PPN
 comparison with the reference value, use the normalized value.
 
 **Acceptance.** `TestKeepParsedTextWhileUnchanged` (p2pp-test); the FML invariants of openflexo-core (CORE-D-33).
+
+### P2PP-F-3 — Update a list of children as a whole  ·  `IN PROGRESS`
+
+**Problem.** `ChildrenContents.updatePrettyPrint()` updates a parsed list by positional patches on the original text: the replacements
+and insertions of a first loop over the children of the model, then the removals of a second loop, with no common plan, and a case per
+situation (six cases of insertion, four branches of removal: adding, removing or moving at the start, the middle or the end, separator
+in the prelude or the postlude, prelude for first and postlude for last item of their own or not, one row per item or not). The file
+grew from 466 to 774 lines between 2026-10-23 and 2026-12-11, one branch per fix. The defects found by combining two edits in one
+update (P2PP-D-15 to P2PP-D-21) are all of this family; two first versions of fixes regressed (caught by review). Structural causes:
+- insertions and removals are planned separately, so edits combined in one update interact;
+- `DerivedRawSource` accepts overlapping modifications with a log warning and brings deleted text back, so a wrong position gives wrong
+  text instead of a failure;
+- the first and last items are computed over all the children of the node that have the type of the list, not over the list
+  (P2PP-D-19);
+- the test benches apply one edit per update, and the Mini language has no list delimited and separated by the prelude of its items (the
+  shape of the B lists).
+
+**Approach (decided with the user 2026-12-13).** Refactor the update of a list only, not the rest of p2pp, in three steps:
+1. A safety net first, before changing the code: the shapes of list Mini lacks; a generator of updates combining two edits (add, remove,
+   move, at every position); an overlap of modifications made a test failure; a measure of the cases wrong today.
+2. The update of a list as a whole: the list occupies one zone of the text, cut into segments (start, item, gap, item, ..., end), each
+   gap holding the exact text between two items (separator, comments, blank rows, indentation); the zone is rebuilt in the order of the
+   model, a kept item keeping its own text, a gap reused when its two items stay neighbours, a new item generated with the separator and
+   the indentation of the list; one modification for the whole zone; no modification when the list does not change; the parsed children
+   attached to their own list. The policy of form becomes a pure function, testable on its own.
+3. Validation on the safety net and on the existing benches (p2pp-test, FML of openflexo-core, formod), closing P2PP-D-18 to P2PP-D-21
+   by construction.
+
+**Decisions (2026-12-13).**
+- A comment on the rows just above an item or at the end of its row belongs to the item: moved with it, removed with it. A comment
+  separated from the item by a blank row belongs to the position and stays.
+- A gap may hold only layout, comments and exactly one separator declared by the list (the start and end segments: the prelude for first
+  and postlude for last item); it is checked at each parse with the `LexicalSyntax` of the language, never assumed.
+- Failures: in the tests (strict mode, a system property set by the test tasks), an overlap of modifications or a gap holding a
+  significant character throws. In the application, an overlap still produces the text with a warning naming the modifications, and a
+  list whose gaps do not check is written in its normalized form with a warning: the editor never breaks, the meaning is never altered.
+- Mini gets the two missing shapes, B-like: the initial values of a field `field x : int = {a, b, c};` (prelude for first ` = {`,
+  separator `, `, postlude for last `}`, nothing written when empty) and the results of a method `method r1, r2 <- m(a : int);` (results
+  and parameters are both `Param`: two lists of the same type in one node).
+- The new matrix combines two edits (add, remove, move) on the same list, at the first, middle and last position, on every list shape of
+  the corpus, grouped by pair of edits (`remove-param/last+add-param/first`).
+
+**Acceptance.** No case of the safety net wrong; the existing suites green (p2pp-test, fml-parser, fml-cli-test, flexo-foundation-test,
+formod `b-ta-test`); an untouched list rewritten byte for byte; P2PP-D-18 to P2PP-D-21 fixed.
+
+**Step 1 done (2026-12-13).**
+- Mini: the initial values of a field (`field x : int = {a, b};`) and the results of a method (`method r, s <- m(a : int);`), with
+  their edit commands (`add value`, `add result`), two corpus sources (`delimited-lists.mini`, `delimited-lists-on-rows.mini`) and the
+  single edits of these lists in the matrix.
+- `TestMiniPairMatrix`: two edits of the same list in one update, on the five lists (concepts, members, parameters, results, values).
+- `DerivedRawSource.checkNoModificationsOverlapping()` was empty: it now detects overlaps, which throw in strict mode (`p2pp.strict`,
+  set by the test task of p2pp-test) and are a named warning otherwise.
+- `TestMiniMatrixMeasure` writes the measure into `p2pp-test/build/matrix-measure.txt`.
+- The checker no longer counts as lost a comment taken by a removal in a case of several edits; the canonical layout of Mini accepts
+  initial values on one row (`= {a, b}`).
+
+**Measure of step 1.**
+- Mini: 14 of 1121 single edits and 95 of 2085 pairs give a wrong text (all of them `parse-back`: the text means another model or does
+  not parse). Every one is P2PP-D-19 (two lists of the same type in a node: 14 + 66) or P2PP-D-18 (removing the first item with another
+  edit: 29). No failure on concepts and members, nor for P2PP-D-17 (fixed). P2PP-D-20 does not show on Mini; P2PP-D-21 is not covered
+  (Mini has no list separated by the postlude of its items with a postlude of its own for the last one, the shape of the parameters of
+  an FML behaviour).
+- No overlap of modifications in Mini, nor in the suites of FML (fml-parser, fml-cli-test, flexo-foundation-test) and B (`b-ta-test`)
+  run in strict mode: the wrong texts come from wrong positions, not from modifications covering each other.
+- Found on the way: P2PP-D-22, the re-indentation of a delimited list written on several rows; P2PP-D-23 (by the review), a removal
+  that loses the end-of-row comment of the item before it.
+- Not done in step 1 (decided for step 2): the check of the gaps, which needs the segments of a list.
+
+**Review of step 1 (2026-12-13).** The overlap rule is right (overlaps throw in strict mode, insertions at the edges of a removal and
+several insertions at one position give the right text) and strict mode cannot throw in the applications. Left for step 2:
+- the comment invariant of `EditCaseChecker` is switched off for any case with a removal, so a removal that loses the comment of a
+  kept item passes (P2PP-D-23): with the segments of a list, check that only the comments owned by the removed items go;
+- the known defects are tolerated by group: a new failure inside a listed group stays hidden; per-case expectations would not;
+- strict mode is set by the test task of p2pp-test only: the FML (openflexo-core) and B (formod) test tasks do not set it yet (their
+  suites pass in strict mode, run once with an init script).

@@ -61,7 +61,9 @@ public final class EditCaseChecker {
 			}
 		}
 
-		if (!c.kind.startsWith("remove")) {
+		// a removal may take the comments of what it removes (they belong to the item, P2PP-F-3), in a case of one edit or of several
+		boolean removes = c.kind.startsWith("remove") || c.edits.stream().anyMatch(e -> e.startsWith("remove"));
+		if (!removes) {
 			for (String comment : target.comments(c.source)) {
 				if (!derived.contains(comment)) {
 					failures.add("comments: '" + comment + "' is lost\n" + derived);

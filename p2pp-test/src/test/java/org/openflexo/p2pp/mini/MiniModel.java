@@ -11,7 +11,9 @@ import java.util.List;
  * unit U {
  *   abstract concept A extends B {
  *     field x : int;
+ *     field c : int = {red, green};
  *     method m(a : int, b : string);
+ *     method r, s <- n(a : int);
  *   }
  * }
  * </pre>
@@ -47,6 +49,18 @@ public final class MiniModel {
 		Method returned = new Method(name);
 		returned.getParams().addAll(Arrays.asList(params));
 		return returned;
+	}
+
+	public static Field values(Field field, String... values) {
+		for (String v : values) {
+			field.getValues().add(new Value(v));
+		}
+		return field;
+	}
+
+	public static Method results(Method method, Param... results) {
+		method.getResults().addAll(Arrays.asList(results));
+		return method;
 	}
 
 	public static Annotation annotation(String name) {
@@ -197,6 +211,7 @@ public final class MiniModel {
 	public static class Field extends Member {
 		private TypeRef type;
 		private boolean isConst;
+		private final List<Value> values = new ArrayList<>();
 
 		public Field(String name, TypeRef type) {
 			super(name);
@@ -221,14 +236,26 @@ public final class MiniModel {
 			this.type = type;
 		}
 
+		/**
+		 * The initial values of the field, {@code = {a, b, c}}: a list delimited by a prelude for its first item and a postlude for its last
+		 * one, separated by the prelude of its other items (the shape of the B sets), written only when it is not empty
+		 */
+		public List<Value> getValues() {
+			return values;
+		}
+
 		@Override
 		public void dump(StringBuilder sb, String indent) {
 			sb.append(indent).append(isConst ? "const " : "field ").append(getName()).append(type != null ? " : " + type.getName() : "").append("\n");
+			for (Value v : values) {
+				sb.append(indent).append("  value ").append(v.getName()).append("\n");
+			}
 		}
 	}
 
 	public static class Method extends Member {
 		private final List<Param> params = new ArrayList<>();
+		private final List<Param> results = new ArrayList<>();
 
 		public Method(String name) {
 			super(name);
@@ -238,9 +265,20 @@ public final class MiniModel {
 			return params;
 		}
 
+		/**
+		 * The results of the method, {@code r, s <- m(...)}: a second list of {@link Param} in the same node as the parameters (the shape of
+		 * the return values and parameters of a B operation)
+		 */
+		public List<Param> getResults() {
+			return results;
+		}
+
 		@Override
 		public void dump(StringBuilder sb, String indent) {
 			sb.append(indent).append("method ").append(getName()).append("\n");
+			for (Param r : results) {
+				sb.append(indent).append("  result ").append(r.getName()).append(r.getType() != null ? " : " + r.getType() : "").append("\n");
+			}
 			for (Param p : params) {
 				p.dump(sb, indent + "  ");
 			}
@@ -275,6 +313,23 @@ public final class MiniModel {
 		@Override
 		public void dump(StringBuilder sb, String indent) {
 			sb.append(indent).append("param ").append(name).append(type != null ? " : " + type : "").append("\n");
+		}
+	}
+
+	/** An initial value of a field */
+	public static class Value {
+		private String name;
+
+		public Value(String name) {
+			this.name = name;
+		}
+
+		public String getName() {
+			return name;
+		}
+
+		public void setName(String name) {
+			this.name = name;
 		}
 	}
 

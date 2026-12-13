@@ -9,16 +9,19 @@ public final class MiniLayout {
 
 	private static final Pattern LINE_COMMENT = Pattern.compile("[ \t]*//[^\n]*");
 	private static final Pattern BLOCK_COMMENT = Pattern.compile("[ \t]*/\\*.*?\\*/", Pattern.DOTALL);
+	/** The initial values of a field written on one row, {@code = {a, b}}: their braces are no level of the layout */
+	private static final Pattern INLINE_VALUES = Pattern.compile(" = \\{([^{}\n]*)\\}");
 
 	private MiniLayout() {
 	}
 
 	/**
 	 * The first departure of a text from the canonical layout of Mini, or null: comments aside, one tab per level of braces in front of
-	 * a row (one less for a row starting with a closing brace), single spaces, no trailing space or tab.
+	 * a row (one less for a row starting with a closing brace), single spaces, no trailing space or tab. The braces of initial values
+	 * written on one row ({@code = {a, b}}) are not a level; the text between them is checked like the rest.
 	 */
 	public static String violation(String text) {
-		String code = BLOCK_COMMENT.matcher(LINE_COMMENT.matcher(text).replaceAll("")).replaceAll("");
+		String code = INLINE_VALUES.matcher(BLOCK_COMMENT.matcher(LINE_COMMENT.matcher(text).replaceAll("")).replaceAll("")).replaceAll(" = ($1)");
 		int depth = 0;
 		int rowNumber = 0;
 		for (String row : code.split("\n", -1)) {

@@ -14,6 +14,7 @@ import org.openflexo.p2pp.mini.MiniModel.Member;
 import org.openflexo.p2pp.mini.MiniModel.Method;
 import org.openflexo.p2pp.mini.MiniModel.Param;
 import org.openflexo.p2pp.mini.MiniModel.TypeRef;
+import org.openflexo.p2pp.mini.MiniModel.Value;
 import org.openflexo.p2pp.mini.MiniModel.Unit;
 
 /**
@@ -85,6 +86,9 @@ public final class MiniNodes {
 			else if (object instanceof Param) {
 				returned = new MiniParamNode((Param) object, rawSource);
 			}
+			else if (object instanceof Value) {
+				returned = new MiniValueNode((Value) object, rawSource);
+			}
 			else if (object instanceof TypeRef) {
 				returned = new MiniTypeRefNode((TypeRef) object, rawSource);
 			}
@@ -114,7 +118,11 @@ public final class MiniNodes {
 					node = new MiniMethodNode(ast, rawSource);
 					break;
 				case "param":
+				case "result":
 					node = new MiniParamNode(ast, rawSource);
+					break;
+				case "value":
+					node = new MiniValueNode(ast, rawSource);
 					break;
 				case "type":
 					node = new MiniTypeRefNode(ast, rawSource);
@@ -281,7 +289,39 @@ public final class MiniNodes {
 			// the type is optional: ':' and the type, a sequence containing a single child, under a condition
 			when(() -> getModelObject().getType() != null, "type").thenAppend(staticContents(" ", ":", " "), frag("colon"))
 					.thenAppend(childContents("", () -> getModelObject().getType(), "", Indentation.DoNotIndent));
+			// the initial values: delimited by the prelude for the first one and the postlude for the last one, separated by the prelude of
+			// the others, nothing written when there are none (the shape of the B sets)
+			append(childrenContents(" = {", ", ", () -> getModelObject().getValues(), "", "}", Indentation.DoNotIndent, Value.class));
 			append(staticContents("", ";", ""), frag("semi"));
+		}
+	}
+
+	public static class MiniValueNode extends MiniNode<Value> {
+
+		public MiniValueNode(MiniAst ast, RawSource rawSource) {
+			super(ast, rawSource);
+		}
+
+		public MiniValueNode(Value value, RawSource rawSource) {
+			super(value, rawSource);
+			definePrettyPrint(false);
+		}
+
+		@Override
+		public Value buildModelObjectFromAST(MiniAst ast) {
+			return new Value(ast.text("name"));
+		}
+
+		@Override
+		public MiniValueNode deserialize() {
+			((MiniFieldNode) getParent()).getModelObject().getValues().add(getModelObject());
+			return this;
+		}
+
+		@Override
+		protected void definePrettyPrint(boolean hasParsedVersion) {
+			super.definePrettyPrint(hasParsedVersion);
+			append(dynamicContents(() -> getModelObject().getName()), frag("name"));
 		}
 	}
 
@@ -342,6 +382,9 @@ public final class MiniNodes {
 			// the header is a block of its own, built directly as a sequence
 			SequentialContents<MiniAst, Method> header = appendBlock();
 			header.append(staticContents("", "method", " "), frag("kw"));
+			// the results: a second list of Param in this node, ended by the postlude of its last item (the shape of the return values of a B
+			// operation), nothing written when there are none
+			header.append(childrenContents("", ", ", () -> getModelObject().getResults(), "", " <- ", Indentation.DoNotIndent, Param.class));
 			header.append(dynamicContents(() -> getModelObject().getName()), frag("name"));
 			append(staticContents("", "(", ""), frag("open"));
 			append(childrenContents("", ", ", () -> getModelObject().getParams(), "", "", Indentation.DoNotIndent, Param.class));
@@ -368,7 +411,8 @@ public final class MiniNodes {
 
 		@Override
 		public MiniParamNode deserialize() {
-			((MiniMethodNode) getParent()).getModelObject().getParams().add(getModelObject());
+			Method method = ((MiniMethodNode) getParent()).getModelObject();
+			(getASTNode() != null && "result".equals(getASTNode().getKind()) ? method.getResults() : method.getParams()).add(getModelObject());
 			return this;
 		}
 

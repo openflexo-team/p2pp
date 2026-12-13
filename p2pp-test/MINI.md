@@ -30,13 +30,13 @@ unit      ::= "unit" ID "{" concept* "}"                 -- end of source right 
 concept   ::= annotation* [ "abstract" ] "concept" ID [ "extends" ID ] "{" member* "}"
 annotation ::= "@" ID                                      -- on a row of its own, before the concept
 member    ::= field | method
-field     ::= ( "field" | "const" ) ID [ ":" ID ] ";"
-method    ::= "method" ID "(" [ param { "," param } ] ")" ";"
+field     ::= ( "field" | "const" ) ID [ ":" ID ] [ "=" "{" ID { "," ID } "}" ] ";"
+method    ::= "method" [ param { "," param } "<-" ] ID "(" [ param { "," param } ] ")" ";"
 param     ::= ID [ ":" ID ]
 
 ID          ::= (letter | "_") (letter | digit | "_")*   -- not a keyword
 keywords    ::= unit abstract concept extends field const method
-punctuation ::= { } ( ) : ; , @
+punctuation ::= { } ( ) : ; , @ = <-
 ignored     ::= whitespace, "// ...", "/* ... */" (a block comment may span several rows)
 ```
 
@@ -50,8 +50,8 @@ Unit     (name, concepts : Concept*)
 Concept  (name, isAbstract : bool, parentName : String?, annotations : Annotation*, members : Member*)
 Annotation (name)
 Member   = Field | Method
-Field    (name, isConst : bool, type : TypeRef?)
-Method   (name, params : Param*)
+Field    (name, isConst : bool, type : TypeRef?, values : Value*)
+Method   (name, results : Param*, params : Param*)
 Param    (name : String, type : String?)
 TypeRef  (name)
 ```
@@ -74,6 +74,8 @@ parent of a concept is a name, not a reference. They exercise the single-child c
 | keyword and name of a method | a sequential block built directly (`appendBlock()`) | none |
 | concepts of a unit, members of a concept | children, indented | `⏎` after each |
 | parameters of a method | children, not indented | `, ` between items |
+| initial values of a field (`= {a, b}`) | children, delimited by a prelude for the first item and a postlude for the last one, separated by the prelude of the others; nothing written when empty (the shape of the B sets) | ` = {` before the first, `, ` before the others, `}` after the last |
+| results of a method (`r, s <- m(...)`) | children of the same type (`Param`) as the parameters, in the same node (the shape of the return values and parameters of a B operation); nothing written when empty | `, ` before the others, ` <- ` after the last |
 
 These separators are the ones a node declares for the normalized pretty-print. The derived pretty-print looks for them in the parsed text,
 as declared, then with other spaces around them; a separator that is only whitespace and is not found is the whitespace that actually
@@ -129,10 +131,13 @@ order, to the model only, then the document is pretty-printed once. They are wri
 | `add concept NAME [abstract] [extends P] [at N]` | add a concept to the unit |
 | `add field CONCEPT NAME : TYPE [at N]`, `add method CONCEPT NAME ( [p : T, ...] ) [at N]` | add a member |
 | `add param PATH NAME : TYPE [at N]` | add a parameter to a method |
+| `add result PATH NAME [at N]` | add a result to a method (written before its name) |
+| `add value PATH NAME [at N]` | add an initial value to a field |
 | `add annotation CONCEPT NAME [at N]`, `remove annotation CONCEPT NAME` | annotations of a concept |
 | `remove PATH`, `move PATH to N` | remove, or reorder inside its list |
 
-A PATH is `unit`, `A` (a concept), `A.x` (a member) or `A.m.p` (a parameter). Indexes start at 0; without `at`, the element goes last.
+A PATH is `unit`, `A` (a concept), `A.x` (a member), `A.m.p` (a parameter or a result) or `A.x.v` (a value). Indexes start at 0; without
+`at`, the element goes last.
 
 Besides the expected text, each scenario checks that the derived text parses back to the edited model, and that it is stable (parsed and
 pretty-printed again, it does not change). `known-defect: P2PP-D-n[, P2PP-D-m]` marks a scenario that p2pp does not pass yet, with the
@@ -145,17 +150,38 @@ Where scenarios say what a result must be, the matrix needs no expected text. Fo
 known defect) `EditGenerator` produces every atomic edit of its model, as the commands of the scenarios:
 
 - rename each object, to a shorter and a longer name; flip each condition; change each type;
-- add an object at every index of every list (concepts of the unit, members of a concept, parameters of a method);
+- add an object at every index of every list (concepts of the unit, members of a concept, parameters and results of a method, values of
+  a field);
 - remove each object; move each object to every other index.
 
 Each case is checked by `EditCaseChecker` against invariants that hold whatever the edit: the derived text parses back to the edited model;
-it is stable (parsed and pretty-printed again it does not change); no comment is lost (except by a removal); for a source laid out
+it is stable (parsed and pretty-printed again it does not change); no comment is lost (except by a removal, which may take the comments
+of the item it removes: they belong to it); for a source laid out
 canonically, the derived text still is (one tab per level of braces, single spaces, no trailing space); and the edit followed by its inverse
 gives the pretty-print of the untouched source back, also on a document that was pretty-printed in between.
 
 Cases are run by group, one test per kind of edit and position (`add-member/first`, `remove-param/only`, `move-concept/middle`...): the
 message says how many cases of the group fail, and the first ones with the commands to reproduce them (paste them in a `.p2pt` scenario
 to keep one). The groups that show a known defect are listed in `src/test/resources/matrix-known-defects.txt`.
+
+## The matrix of pairs of edits (`TestMiniPairMatrix`, P2PP-F-3)
+
+An editor often changes a list twice before the next pretty-print (an import of a resource and of its element, a removal and an
+addition). `EditGenerator.generatePairs` combines two edits of the same list applied in one update, on every list of every source:
+a first edit among adding at the first, middle and last position, removing the first, middle and last item, moving the first to the end,
+the last to the front and a middle one to the front; then a second edit of the same kinds on the list as the first one left it. The
+cases are checked against the same invariants (no inverse), grouped by list and pair (`pair-param/remove-first+add-first`); the groups
+that show a known defect are listed in `src/test/resources/pair-matrix-known-defects.txt`.
+
+`TestMiniMatrixMeasure` never fails: it checks every case of both matrices and writes in `build/matrix-measure.txt` how many fail, by
+list, by invariant and by group, with an example of each failing group and the list of the failing cases.
+
+## Overlapping modifications
+
+The derived text is the source with modifications (insertions, removals, replacements) at positions of the source. Two modifications
+that overlap (one starting strictly before the end of the previous one, an insertion at the start or the end of a removal being fine)
+give a wrong text: deleted text comes back, or a text is written twice. `DerivedRawSource` detects them: in the tests (the system
+property `p2pp.strict`, set by the test task of this module) it throws; in the applications it writes a warning naming the modifications.
 
 ## Known defects in the results
 

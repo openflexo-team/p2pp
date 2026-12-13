@@ -19,6 +19,8 @@ def knownDefectsFile = layout.buildDirectory.file('known-defects.txt')
 tasks.withType(Test).configureEach {
   systemProperty 'p2pp.tolerateKnownDefects', System.getProperty('p2pp.tolerateKnownDefects', 'false')
   systemProperty 'p2pp.knownDefectsFile', knownDefectsFile.get().asFile.path
+  // an overlap of modifications of the derived text is an error in the tests, a warning in the applications (P2PP-F-3)
+  systemProperty 'p2pp.strict', 'true'
   doFirst {
     knownDefectsFile.get().asFile.delete()
   }

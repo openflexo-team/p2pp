@@ -16,7 +16,7 @@ import org.openflexo.p2pp.mini.MiniAst.Tok;
 public final class MiniParser {
 
 	private static final Set<String> KEYWORDS = new HashSet<>(Arrays.asList("unit", "abstract", "concept", "extends", "field", "const", "method"));
-	private static final String PUNCTUATION = "{}():;,@";
+	private static final String PUNCTUATION = "{}():;,@=";
 
 	private final RawSource raw;
 	private final List<Tok> tokens;
@@ -70,6 +70,10 @@ public final class MiniParser {
 					}
 					returned.add(token(raw, s.substring(i, j), line, i, true));
 					i = j;
+				}
+				else if (s.startsWith("<-", i)) {
+					returned.add(token(raw, "<-", line, i, false));
+					i += 2;
 				}
 				else if (PUNCTUATION.indexOf(c) >= 0) {
 					returned.add(token(raw, String.valueOf(c), line, i, false));
@@ -174,12 +178,32 @@ public final class MiniParser {
 				type.put("name", ident());
 				a.add(type);
 			}
+			if (peek("=")) {
+				// initial values: at least one, '= {}' is not Mini
+				a.put("eq", next());
+				a.put("vopen", expect("{"));
+				a.add(value());
+				while (peek(",")) {
+					next();
+					a.add(value());
+				}
+				a.put("vclose", expect("}"));
+			}
 			a.put("semi", expect(";"));
 			return a;
 		}
 		if (peek("method")) {
 			MiniAst a = new MiniAst("method");
 			a.put("kw", next());
+			// results, before the name: present when the token after the first identifier is not the '(' of the parameters
+			if (index + 1 < tokens.size() && !tokens.get(index + 1).text.equals("(")) {
+				a.add(param("result"));
+				while (peek(",")) {
+					next();
+					a.add(param("result"));
+				}
+				a.put("arrow", expect("<-"));
+			}
 			a.put("name", ident());
 			a.put("open", expect("("));
 			if (!peek(")")) {
@@ -196,8 +220,18 @@ public final class MiniParser {
 		throw error("Expected 'field', 'const' or 'method'");
 	}
 
+	private MiniAst value() throws MiniParseException {
+		MiniAst a = new MiniAst("value");
+		a.put("name", ident());
+		return a;
+	}
+
 	private MiniAst param() throws MiniParseException {
-		MiniAst a = new MiniAst("param");
+		return param("param");
+	}
+
+	private MiniAst param(String kind) throws MiniParseException {
+		MiniAst a = new MiniAst(kind);
 		a.put("name", ident());
 		if (peek(":")) {
 			a.put("colon", next());

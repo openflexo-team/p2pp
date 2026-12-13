@@ -1,0 +1,12 @@
+unit DelimitedListsOnRows {
+	concept A {
+		field c : int = {
+			// the first one
+			red,
+			green, // the second one
+			blue
+		};
+		method r, // first result
+			s <- m(a : int);
+	}
+}

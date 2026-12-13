@@ -17,6 +17,10 @@ removing the first item in the same update as an insertion before it or a move t
 **Verified.** 2026-12-11, by the second review of P2PP-D-16: probes Q21 and Q23 on the Mini language, before and after the fix of
 P2PP-D-16.
 
+**Reproduced in p2pp (2026-12-13, P2PP-F-3 step 1).** The matrix of pairs of edits of Mini (`TestMiniPairMatrix`) shows it on the
+parameters of methods and the initial values of fields: 29 cases of the groups combining the removal of the first item with an
+addition, a move or another removal (listed in `p2pp-test/src/test/resources/pair-matrix-known-defects.txt`).
+
 **How to reproduce.** Mini scenarios (to be added to p2pp-test): parameters `a, b, c`, remove `a` and add `d` at index 0; or move `c`
 to index 0 and remove `a`.
 
@@ -37,6 +41,12 @@ first parameter when there are return values removes `(`: `op, p2)`. Same shape 
 **Verified.** By reading (second review of P2PP-D-16), then by a run of the review of P2PP-D-17 (2026-12-11, probes B05, B05b, B07,
 B09 on formod): `lastParsedNodes` holds every parsed child of the parent node
 whose type is the type of the list, so "first" and "last" are computed over both lists.
+
+**Reproduced in p2pp (2026-12-13, P2PP-F-3 step 1).** Mini has a node with two lists of the same type: the results and the parameters
+of a method (`method r, s <- m(a : int);`). The matrices show it: adding a first result writes it among the parameters
+(`m(a : int, b : stringgen <- )`), adding a first parameter to a method with results writes it among the results
+(`u <- gen : intn()`), removing the last result takes ` <- ` (`rm(a : int)`). 14 cases of the matrix of single edits and 66 of the
+matrix of pairs (`matrix-known-defects.txt`, `pair-matrix-known-defects.txt` of `p2pp-test`).
 
 **How to reproduce.** To write: a B operation with two return values, remove the last one (formod `b-ta-test`).
 
@@ -71,3 +81,59 @@ on FML itself.
 **Hypothesis.** The parsed slots are filled in the order of the model (Case 5), while the separators stay those of the slots; the
 removal of the last item then removes the postlude of the node that is now last in the model, which is not the one written in the
 last slot.
+
+### P2PP-D-22 — Re-indenting a delimited list written on several rows misplaces its rows  ·  `TODO`
+
+**Symptom.** In Mini, the initial values of a field written on several rows, with a comment above the first one:
+
+```
+		field c : int = {
+			// the first one
+			red,
+			green, // the second one
+			blue
+		};
+```
+
+are re-indented with the comment at two tabs, the values at three and the closing `};` at three, where the source has two: the
+comment and the value it precedes are no longer aligned, and the closing brace is not at the depth of the field.
+
+**Verified.** 2026-12-13 (P2PP-F-3 step 1): `TestMiniReindent.theResultOfAnyTextIsCanonical` on the corpus file
+`delimited-lists-on-rows.mini` (`row 8 has 3 tabs, 2 expected`). The list is not indented by its node (`Indentation.DoNotIndent`); the
+depth of the rows inside its braces is not given by any `Indent` contents.
+
+A second cause shows once these rows are put right by hand (review of step 1 of P2PP-F-3): the results of a method written on two rows
+(`method r, // first result` then `s <- m(a : int);`) get three tabs on their second row, two expected. The tolerance of the test
+(`KNOWN_REINDENT_DEFECTS` of `TestMiniReindent`) covers the whole file, both causes, and never reports a fix.
+
+**How to reproduce.** `./gradlew :p2pp-test:test --tests '*TestMiniReindent'`.
+
+**To decide.** The layout a re-indentation should give to a delimited list written on several rows, and to a list of a header (the
+results of a method) continued on the next row (one level more than the row that
+opens it, the closing delimiter at the depth of that row?), and whether the braces of such a list are an alignment pair of the
+`LexicalSyntax` of Mini.
+
+### P2PP-D-23 — Removing an item loses the end-of-row comment of the item before it  ·  `TODO`
+
+**Symptom.** In a list written on several rows, removing the last item loses the comment written at the end of the row of the item
+before it, which stays. In `delimited-lists-on-rows.mini` (p2pp-test):
+
+```
+			green, // the second one
+			blue
+```
+
+`remove A.c.blue` gives `green` without `// the second one`; `remove A.c.red` then `remove A.c.blue` loses it too and leaves a row of
+three tabs. Likewise `remove A.m.s` loses `// first result`, which is at the end of the row of `r`.
+
+**Verified.** 2026-12-13, by the review of step 1 of P2PP-F-3 (probe on the corpus of Mini, scratchpad): 2 of 2 fail. A second probe
+over the 929 cases of several edits with a removal found 141 lost comments; each one is lost by the removal alone too. The matrices do
+not see it: their checker does not look at comments when a case removes something, since a removal may take the comments of what it
+removes (decided 2026-12-13: a comment above an item or at the end of its row belongs to that item) and the checker, which only sees
+texts, cannot tell whose comment is lost.
+
+**How to reproduce.** In a scenario of p2pp-test, on `delimited-lists-on-rows.mini`: `remove A.c.blue`, then look for
+`// the second one` in the derived text.
+
+**Hypothesis.** The removal of the last item takes the separator that precedes it, here `,` and the rest of the row of `green`,
+comment included (the range from the end of `green` to the end of `blue`).

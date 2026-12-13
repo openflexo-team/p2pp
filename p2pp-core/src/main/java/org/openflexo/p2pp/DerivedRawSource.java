@@ -123,11 +123,6 @@ public class DerivedRawSource {
 
 		// DEBUG = false;
 
-		try {
-			checkNoModificationsOverlapping();
-		} catch (ModificationOverlapping e) {
-			logger.warning("ModificationOverlapping detected !!!");
-		}
 		Collections.sort(modifications, new Comparator<Modification>() {
 			@Override
 			public int compare(Modification o1, Modification o2) {
@@ -137,6 +132,15 @@ public class DerivedRawSource {
 				return o1.getInitialFragment().getStartPosition().compareTo(o2.getInitialFragment().getStartPosition());
 			}
 		});
+
+		try {
+			checkNoModificationsOverlapping();
+		} catch (ModificationOverlapping e) {
+			if (isStrict()) {
+				throw new IllegalStateException(e.getMessage(), e);
+			}
+			logger.warning(e.getMessage());
+		}
 
 		if (modifications.size() == 0) {
 			return getSourceFragment().getRawText();
@@ -274,12 +278,38 @@ public class DerivedRawSource {
 		// return sourceFragment.getRawText();
 	}
 
+	/**
+	 * The system property that makes an overlap of modifications an error ({@link IllegalStateException}) instead of a warning: set by the
+	 * test tasks (P2PP-F-3). Without it the text is still produced, with a warning naming the modifications.
+	 */
+	public static final String STRICT_PROPERTY = "p2pp.strict";
+
+	public static boolean isStrict() {
+		return Boolean.getBoolean(STRICT_PROPERTY);
+	}
+
+	/**
+	 * Check that no two modifications overlap, the modifications being sorted by start then end position: a modification overlaps the
+	 * previous one when it starts strictly before the end of it. An insertion at the start or at the end of a removed or replaced range does
+	 * not overlap it, nor do two insertions at one position. An overlap brings deleted text back or writes a text twice: the derived text is
+	 * wrong.
+	 */
 	public void checkNoModificationsOverlapping() throws ModificationOverlapping {
+		for (int i = 1; i < modifications.size(); i++) {
+			Modification previous = modifications.get(i - 1);
+			Modification current = modifications.get(i);
+			if (current.getInitialFragment().getStartPosition().isBefore(previous.getInitialFragment().getEndPosition())) {
+				throw new ModificationOverlapping(previous, current);
+			}
+		}
 	}
 
 	@SuppressWarnings("serial")
 	public class ModificationOverlapping extends Exception {
 
+		public ModificationOverlapping(Modification previous, Modification current) {
+			super("Overlapping modifications of " + getSourceFragment() + ": " + previous + " and " + current);
+		}
 	}
 
 	public class Modification {

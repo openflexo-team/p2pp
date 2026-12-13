@@ -13,6 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.junit.Test;
+import org.openflexo.p2pp.testing.KnownDefects;
 import org.openflexo.p2pp.mini.MiniCorpus;
 import org.openflexo.p2pp.mini.MiniDocument;
 import org.openflexo.p2pp.mini.MiniLayout;
@@ -89,6 +90,9 @@ public class TestMiniReindent {
 		}
 	}
 
+	/** The sources of the corpus whose re-indentation shows a known defect */
+	private static final Map<String, String> KNOWN_REINDENT_DEFECTS = Map.of("delimited-lists-on-rows.mini", "P2PP-D-22");
+
 	@Test
 	public void theResultOfAnyTextIsCanonical() throws Exception {
 		// the sources that keep several braces on a row cannot be canonical by re-indentation alone
@@ -96,6 +100,10 @@ public class TestMiniReindent {
 			String result = reindent(e.getValue());
 			String violation = MiniLayout.violation(result);
 			if (violation == null || !violation.contains("several braces") && !violation.contains("double or a trailing space")) {
+				if (violation != null && KNOWN_REINDENT_DEFECTS.containsKey(e.getKey()) && KnownDefects.areTolerated()) {
+					KnownDefects.register(KNOWN_REINDENT_DEFECTS.get(e.getKey()), "TestMiniReindent.theResultOfAnyTextIsCanonical:" + e.getKey());
+					continue;
+				}
 				assertNull(e.getKey() + "\n" + show(result), violation);
 			}
 		}

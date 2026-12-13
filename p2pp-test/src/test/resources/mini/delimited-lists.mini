@@ -1,0 +1,10 @@
+unit DelimitedLists {
+	concept A {
+		field c : int = {red, green, blue};
+		field d = {one};
+		field e : int;
+		method r, s, t <- m(a : int, b : string, c : bool);
+		method u <- n();
+		method o(x : int);
+	}
+}
