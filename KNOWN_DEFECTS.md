@@ -6,24 +6,9 @@ status is `DONE`.
 
 ---
 
-### P2PP-D-17 — Removing the last item of a list separated by its prelude and closed by its own postlude leaves the separator  ·  `TODO`
-
-**Symptom.** In a list whose separator is the prelude of its items and whose last item has a postlude of its own (`"("`, `", "`, `""`,
-`")"`), removing the last item leaves its separator: `m(a, b, c)` without `c` gives `m(a, b, )`; with an addition at the start or in
-the middle in the same update, `(d, a, b, )`. In formod: the arguments of a B function call, the extension of a set `{a, b, }`, the
-parameters of an operation.
-
-**Verified.** 2026-12-11, by the second review of P2PP-D-16, on a copy of the Mini language whose method parameters are declared as
-`childrenContents("(", ", ", params, "", ")", ...)`: probes Q13, Q18, Q22 and the edit-matrix group `remove-param/last` fail, before
-and after the fix of P2PP-D-16. No B test edits those lists.
-
-**How to reproduce.** Not in the repository yet: the Mini language has no list of this shape (adding one to p2pp-test would).
-
-**Hypothesis.** The removal branch of the last item (`ChildrenContents`, `wasLast`, postlude for last item different from the
-postlude) removes only the fragment of the item, and the postlude of the new last item, while the separator is the prelude of the
-removed item.
-
 ### P2PP-D-18 — Removing the first item while a child is added before it or moved to the front leaves a leading separator  ·  `TODO`
+
+**GitHub:** [openflexo-team/p2pp#20](https://github.com/openflexo-team/p2pp/issues/20)
 
 **Symptom.** In a list whose first item has a prelude of its own (Mini parameters: `""` for the first, `", "` for the others),
 removing the first item in the same update as an insertion before it or a move to the front gives `m(, d : int, b ...)` or
@@ -40,13 +25,49 @@ prelude is not the separator.
 
 ### P2PP-D-19 — In a node with two lists of the same type, removing the last item of the first list removes what follows it  ·  `TODO`
 
-**Symptom (traced, not run).** `BNormalOperationNode` builds the return values then the parameters of an operation, both `BExpression`:
+**GitHub:** [openflexo-team/p2pp#21](https://github.com/openflexo-team/p2pp/issues/21)
+
+**Symptom.** `BNormalOperationNode` builds the return values then the parameters of an operation, both `BExpression`:
 the parsed children of the first list include those of the second. Removing `r2` from `r1, r2 <-- op(p)` is not seen as removing the
 last item, and the general branch removes from the prelude `,` through the postlude ` <-- `: `r1op(p)`. Symmetrically, removing the
-first parameter when there are return values removes `(`: `op, p2)`. Same shape in `BRefinedOperationNode` and
-`BAssignSubstitutionNode`.
+first parameter when there are return values removes `(`: `op, p2)`. Same shape in `BRefinedOperationNode`,
+`BAssignSubstitutionNode` and `BFunctionExpressionNode` (whose identifier is a `BExpression` child too: removing the first argument of
+`f(a, b, c)` gives `f, b, c)`, and replacing the only argument of `f(a)` gives `f()(z)`).
 
-**Verified.** By reading only (second review of P2PP-D-16, 2026-12-11): `lastParsedNodes` holds every parsed child of the parent node
+**Verified.** By reading (second review of P2PP-D-16), then by a run of the review of P2PP-D-17 (2026-12-11, probes B05, B05b, B07,
+B09 on formod): `lastParsedNodes` holds every parsed child of the parent node
 whose type is the type of the list, so "first" and "last" are computed over both lists.
 
 **How to reproduce.** To write: a B operation with two return values, remove the last one (formod `b-ta-test`).
+
+### P2PP-D-20 — Replacing every item of a delimited list writes the new items after a second opening  ·  `TODO`
+
+**GitHub:** [openflexo-team/p2pp#22](https://github.com/openflexo-team/p2pp/issues/22)
+
+**Symptom.** In a list whose first item has a prelude of its own and whose last item has a postlude of its own (`" = {"`, `", "`, `""`,
+`"}"`), removing every parsed item and adding new ones in the same update gives `COLORS = {} = {x}` for `{red, green}` replaced by
+`{x}` (before P2PP-D-17: `{, } = {x}`). On a variant of Mini with parameters `"(", ", ", "", ")"`: `m()(d : int, e : int;`.
+
+**Verified.** 2026-12-11, by the review of P2PP-D-17 (probe B17 on formod, scenario "all parameters removed, two added" on the Mini
+variant), before and after the fix of P2PP-D-17.
+
+**How to reproduce.** In formod `b-ta-test`: parse `SETS COLORS = {red, green}`, remove both values, add `x`, print.
+
+**Hypothesis.** With no parsed item left, the delimiters are kept as written (the prelude for first item and the postlude for last
+item of the removed items) while the new items are written with their own delimiters, as for a list that had none.
+
+### P2PP-D-21 — Removing the last item while another is moved to the front misplaces the separator  ·  `TODO`
+
+**GitHub:** [openflexo-team/p2pp#23](https://github.com/openflexo-team/p2pp/issues/23)
+
+**Symptom.** In a list separated by the postlude of its items (shaped like the parameters of an FML behaviour: `""`, `""`, `", "`,
+`""`), moving an item to the front and removing the last one in the same update gives `m(b : stringa : int, )`.
+
+**Verified.** 2026-12-11, by the review of P2PP-D-17 (probe P03 on a variant of Mini), before and after the fix of P2PP-D-17. Not run
+on FML itself.
+
+**How to reproduce.** On a list of that shape: items `a, b, c`, move `b` to index 0 and remove `c`.
+
+**Hypothesis.** The parsed slots are filled in the order of the model (Case 5), while the separators stay those of the slots; the
+removal of the last item then removes the postlude of the node that is now last in the model, which is not the one written in the
+last slot.

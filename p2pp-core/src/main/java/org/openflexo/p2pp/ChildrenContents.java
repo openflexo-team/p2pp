@@ -441,6 +441,11 @@ public class ChildrenContents<PN, PT, CN, CT> extends PrettyPrintableContents<PN
 						}
 					}
 					else {
+						// The separator between the new last child and the removed one is the postlude of the first (removed below) or the
+						// prelude of the second (", " in "{a, b, c}"), which goes with it (P2PP-D-17)
+						if (isSeparatorOrIndentation(removedNode.getPrelude())) {
+							startPosition = removedNode.getPrelude().getStartPosition();
+						}
 						removeChild(derivedRawSource, startPosition, endPosition);
 						P2PPNode<?, CT> newLastNode = getParentNode().getObjectNode(childrenObjectsList.get(childrenObjectsList.size() - 1));
 						if (newLastNode.getPostlude() != null) {
@@ -492,6 +497,22 @@ public class ChildrenContents<PN, PT, CN, CT> extends PrettyPrintableContents<PN
 	 * row, where the parent starts with this child), the removal starts at the parent: the indentation stays, and the indentation of the
 	 * row that follows, now the first one of the parent, goes.
 	 */
+	/**
+	 * Tell if the prelude of a child is the separator of this list (or only the indentation of its row): what goes when the child is
+	 * removed. Not the prelude of a first item ("(" in "f(a)"), which a child seen as the last of a node with two lists of the same type
+	 * may have (P2PP-D-19)
+	 */
+	private boolean isSeparatorOrIndentation(RawSourceFragment prelude) {
+		if (prelude == null) {
+			return false;
+		}
+		String text = prelude.getRawText();
+		if (text.trim().isEmpty()) {
+			return true;
+		}
+		return getPrelude() != null && !getPrelude().trim().isEmpty() && text.trim().equals(getPrelude().trim());
+	}
+
 	private void removeChild(DerivedRawSource derivedRawSource, RawSourcePosition start, RawSourcePosition end) {
 		RawSourceFragment parentFragment = getParentNode().getLastParsedFragment();
 		if (parentFragment != null && start.isBefore(parentFragment.getStartPosition())) {

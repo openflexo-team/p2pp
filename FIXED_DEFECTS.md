@@ -340,3 +340,34 @@ fml-parser 426, fml-cli-test 183, flexo-foundation-test 784, formod `b-ta-test` 
 The defects of the same code found by the reviews and not fixed are P2PP-D-17, P2PP-D-18 and P2PP-D-19.
 
 Release changelog: Fixed: items added at the end of a list in the same edit as a removal or a move of its items are written at their place (P2PP-D-16)
+
+### P2PP-D-17 — Removing the last item of a list separated by its prelude and closed by its own postlude leaves the separator  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#19](https://github.com/openflexo-team/p2pp/issues/19)
+
+**Symptom.** In a list whose separator is the prelude of its items and whose last item has a postlude of its own (`"("`, `", "`, `""`,
+`")"`), removing the last item leaves its separator: `m(a, b, c)` without `c` gives `m(a, b, )`; with an addition at the start or in
+the middle in the same update, `(d, a, b, )`. In formod: the arguments of a B function call, the extension of a set `{a, b, }`, the
+parameters of an operation.
+
+**Verified.** 2026-12-11, by the second review of P2PP-D-16, on a copy of the Mini language whose method parameters are declared as
+`childrenContents("(", ", ", params, "", ")", ...)`: probes Q13, Q18, Q22 and the edit-matrix group `remove-param/last` fail, before
+and after the fix of P2PP-D-16. No B test edits those lists.
+
+**Cause.** The removal of the last item, in a list whose last item has a postlude of its own, removed only the fragment of the item
+and the postlude of the new last item. In a list separated by the prelude of its items, the separator is the prelude of the removed
+item, which stayed.
+
+**Fixed (2026-12-11).** That removal starts at the prelude of the removed item when this prelude is the separator of the list or only
+the indentation of its row (`ChildrenContents.isSeparatorOrIndentation`), never at the prelude of a first item (`"("`, which a child of
+a node with two lists of the same type may have, P2PP-D-19: without that guard `f(a)` with `a` replaced by `z` gave `f)(z)` instead of
+the former `f()(z)`). In the lists separated by a postlude, the prelude of the last item is its indentation: removing the last value
+of an indented FML enum or the last operation of a B machine no longer leaves the indentation of its row (`\t\tB\t\t\n` before).
+A comment between the separator and the removed item goes with it, as for the removal of a middle item.
+
+**Tests.** `TestBListItemRemoval` (formod `b-ta-test`: last, middle, first, two last values of an enumerated set, last replaced), which
+fails without the fix; `lastEnumValueRemoved` and `lastParameterRemoved` in `TestImportsAddedToParsedUnit` (openflexo-core,
+fml-parser). The Mini language of p2pp-test has no list of this shape. Review: on a variant of Mini with such a list, 15 of 16 probes
+pass (4 before), and the edit-matrix group `remove-param/last` passes.
+
+Release changelog: Fixed: removing the last item of a delimited list (the values of a B set, the arguments of a call) no longer leaves its separator, nor the indentation of the last row of an indented list (P2PP-D-17)
