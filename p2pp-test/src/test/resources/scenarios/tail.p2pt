@@ -129,3 +129,61 @@ unit U {
 	concept D {
 	}
 }
+
+=== first parameter removed and one added in front (P2PP-D-18)
+--- source
+unit U {
+	concept A {
+		method m(a : int, b : string);
+	}
+}
+--- edit
+remove A.m.a
+add param A.m gen : int at 0
+--- expect
+unit U {
+	concept A {
+		method m(gen : int, b : string);
+	}
+}
+
+=== every value replaced (P2PP-D-20)
+--- source
+unit U {
+	concept A {
+		field c : int = {red, green};
+	}
+}
+--- edit
+remove A.c.red
+remove A.c.green
+add value A.c x
+--- expect
+unit U {
+	concept A {
+		field c : int = {x};
+	}
+}
+
+=== last value removed: the end-of-row comment of the value before stays (P2PP-D-23)
+--- source
+unit U {
+	concept A {
+		field c : int = {
+			red,
+			green, // the second one
+			blue
+		};
+	}
+}
+--- edit
+remove A.c.blue
+--- expect
+unit U {
+	concept A {
+		field c : int = {
+			red,
+			green // the second one
+		};
+	}
+}

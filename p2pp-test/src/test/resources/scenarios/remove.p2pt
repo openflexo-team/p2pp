@@ -240,7 +240,7 @@ unit U {
 	}
 }
 
-=== remove a member: its same-row comment goes with it, the comment on its own row stays
+=== remove a member: its comments go with it (the row above it and the end of its row, P2PP-F-3)
 --- source
 unit U {
 	concept A {
@@ -256,7 +256,29 @@ remove A.y
 unit U {
 	concept A {
 		field x : int;
-		// about y
+		field z : int;
+	}
+}
+
+=== remove a member: a comment separated from it by a blank row stays (P2PP-F-3)
+--- source
+unit U {
+	concept A {
+		field x : int;
+		// a remark, separated from y by a blank row
+
+		field y : int;
+		field z : int;
+	}
+}
+--- edit
+remove A.y
+--- expect
+unit U {
+	concept A {
+		field x : int;
+		// a remark, separated from y by a blank row
+
 		field z : int;
 	}
 }

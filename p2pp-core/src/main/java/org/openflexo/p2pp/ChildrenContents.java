@@ -236,6 +236,14 @@ public class ChildrenContents<PN, PT, CN, CT> extends PrettyPrintableContents<PN
 			nodesInModelOrder.add(childNode);
 		}
 
+		// A contiguous list with parsed items is updated as one zone (P2PP-F-3); the positional code below handles the others
+		if (updateAsZone(derivedRawSource, context, derivedContext, nodesInModelOrder)) {
+			for (P2PPNode<?, CT> node : nodesInModelOrder) {
+				nodesToBeRemoved.remove(node);
+			}
+			return;
+		}
+
 		// The parsed nodes that stay: a parsed node is replaced in its place ("slot") in the source by the node that has taken it in the
 		// model. Without reordering, the node of each slot is the one that was parsed there
 		List<P2PPNode<?, CT>> parsedInModelOrder = new ArrayList<>();
@@ -500,6 +508,148 @@ public class ChildrenContents<PN, PT, CN, CT> extends PrettyPrintableContents<PN
 	 * row, where the parent starts with this child), the removal starts at the parent: the indentation stays, and the indentation of the
 	 * row that follows, now the first one of the parent, goes.
 	 */
+
+	/**
+	 * Update the list as one zone (P2PP-F-3): from the start of its first parsed item (its prelude) to the end of its last one (its
+	 * postlude), cut into segments by {@link ListZone}. Not done, and false returned, when the list has no parsed item, or when it is not
+	 * contiguous (a gap holds more than layout, comments and the separator: an item of another list written between two items of this one),
+	 * which the positional code handles.
+	 * <ul>
+	 * <li>the items in the order of the source: each one replaced by its own text, nothing else changes;</li>
+	 * <li>no item left: the zone goes;</li>
+	 * <li>otherwise: the zone rebuilt in the order of the model, as one modification.</li>
+	 * </ul>
+	 */
+	private boolean updateAsZone(DerivedRawSource derivedRawSource, PrettyPrintContext context, PrettyPrintContext derivedContext,
+			List<P2PPNode<?, CT>> nodesInModelOrder) {
+		List<P2PPNode<CN, CT>> parsed = lastParsedNodes;
+		if (parsed.isEmpty()) {
+			return false;
+		}
+		for (P2PPNode<CN, CT> node : parsed) {
+			if (node.getLastParsedFragment() == null) {
+				return false;
+			}
+		}
+		P2PPNode<CN, CT> first = parsed.get(0);
+		P2PPNode<CN, CT> last = parsed.get(parsed.size() - 1);
+		RawSource raw = first.getLastParsedFragment().getStartPosition().getOuterType();
+		RawSourcePosition unclampedStart = first.getPrelude() != null ? first.getPrelude().getStartPosition()
+				: first.getLastParsedFragment().getStartPosition();
+		RawSourcePosition zoneStart = clampToParent(unclampedStart);
+		RawSourcePosition zoneEnd = last.getPostlude() != null ? last.getPostlude().getEndPosition() : last.getLastParsedFragment().getEndPosition();
+		if (first.getLastParsedFragment().getStartPosition().isBefore(zoneStart)) {
+			return false;
+		}
+		// A start clamped to the parent node (its node starts with this list, P2PP-D-1) begins after the indentation of the row of the first
+		// item: given back to it when comment rows are written in front of it
+		String clampedIndentation = !zoneStart.equals(unclampedStart) ? sourceIndentation(zoneStart) : null;
+
+		P2PPNode<?, ?> root = getParentNode();
+		while (root.getParent() != null) {
+			root = root.getParent();
+		}
+		LexicalSyntax syntax = root.getLexicalSyntax();
+		String prelude = getPrelude() != null ? getPrelude() : "";
+		String postlude = getPostlude() != null ? getPostlude() : "";
+		String startText = raw.makeFragment(zoneStart, first.getLastParsedFragment().getStartPosition()).getRawText();
+		String endText = raw.makeFragment(last.getLastParsedFragment().getEndPosition(), zoneEnd).getRawText();
+		boolean contiguous = ListZone.isOnly(startText, preludeForFirstItem != null ? preludeForFirstItem : prelude, syntax)
+				&& ListZone.isOnly(endText, postludeForLastItem != null ? postludeForLastItem : postlude, syntax);
+		List<String> gapTexts = new ArrayList<>();
+		for (int i = 0; contiguous && i + 1 < parsed.size(); i++) {
+			String gap = raw.makeFragment(parsed.get(i).getLastParsedFragment().getEndPosition(),
+					parsed.get(i + 1).getLastParsedFragment().getStartPosition()).getRawText();
+			contiguous = ListZone.isOnly(gap, postlude + prelude, syntax);
+			gapTexts.add(gap);
+		}
+		// a block comment over several rows in the zone: kept to the positional code (its owner across rows is not decided, P2PP-F-3)
+		boolean multiRowComment = ListZone.hasMultiRowBlockComment(startText, syntax) || ListZone.hasMultiRowBlockComment(endText, syntax);
+		for (String gap : gapTexts) {
+			multiRowComment = multiRowComment || ListZone.hasMultiRowBlockComment(gap, syntax);
+		}
+		if (multiRowComment) {
+			return false;
+		}
+		if (!contiguous) {
+			if (DerivedRawSource.isStrict()) {
+				logger.warning("Not contiguous, updated by position: the list of " + getParentNode().getClass().getSimpleName() + " at "
+						+ first.getLastParsedFragment());
+			}
+			return false;
+		}
+
+		// the items in the order of the source: each one replaced by its own text
+		if (nodesInModelOrder.equals(parsed)) {
+			for (P2PPNode<CN, CT> node : parsed) {
+				derivedRawSource.replace(node.getLastParsedFragment(), node.getTextualRepresentation(context));
+			}
+			return true;
+		}
+		if (nodesInModelOrder.isEmpty()) {
+			// from the start before clamping: removeChild then takes the indentation of the row that follows (P2PP-D-1)
+			removeChild(derivedRawSource, unclampedStart, zoneEnd);
+			return true;
+		}
+
+		String indentString = sourceIndentation(first.getLastParsedFragment().getStartPosition());
+		List<ListZone.Segment> gaps = new ArrayList<>();
+		for (String gap : gapTexts) {
+			gaps.add(ListZone.Segment.parse(gap, ListZone.Role.GAP));
+		}
+		List<ListZone.Item> items = new ArrayList<>();
+		for (P2PPNode<?, CT> node : nodesInModelOrder) {
+			int index = parsed.indexOf(node);
+			items.add(new ListZone.Item(index, index >= 0 ? node.getTextualRepresentation(context) : newItemText(node, derivedContext, indentString)));
+		}
+		String separator = postlude + prelude;
+		if (isRowStyle() && indentString != null) {
+			if (!separator.endsWith("\n")) {
+				separator = separator.replaceAll("\\s+$", "") + "\n";
+			}
+			separator = separator + indentString;
+		}
+		ListZone.Segment startSegment = ListZone.Segment.parse(startText, ListZone.Role.START);
+		startSegment.startsAfterIndentation = clampedIndentation;
+		ListZone.Segment endSegment = ListZone.Segment.parse(endText, ListZone.Role.END);
+		endSegment.rowEndsAfter = zoneEnd.getPos() >= raw.getRow(zoneEnd.getLine() - 1).length();
+		// the indentation of the row that opens the list (where what closes it goes back to)
+		String rowIndent = leadingWhitespace(raw.getRow(unclampedStart.getLine() - 1));
+		ListZone.Layout layout = new ListZone.Layout(rowIndent, indentString != null && !indentString.isEmpty() ? indentString : rowIndent + "\t");
+		String text = ListZone.rebuild(startSegment, gaps, endSegment, items, ListZone.Segment.parse(separator, ListZone.Role.GAP), layout);
+		derivedRawSource.replace(raw.makeFragment(zoneStart, zoneEnd), text);
+		return true;
+	}
+
+	private static String leadingWhitespace(String row) {
+		int i = 0;
+		while (i < row.length() && (row.charAt(i) == ' ' || row.charAt(i) == '\t')) {
+			i++;
+		}
+		return row.substring(0, i);
+	}
+
+	/**
+	 * Text of a new item of a zone: its first row follows the indentation the zone gives it; the other rows of a child written on several
+	 * rows are indented like the list
+	 */
+	private String newItemText(P2PPNode<?, CT> node, PrettyPrintContext derivedContext, String indentString) {
+		String text = node.getTextualRepresentation(derivedContext.derive(Indentation.DoNotIndent));
+		if (indentString == null || indentString.isEmpty()) {
+			return text;
+		}
+		String[] rows = text.split("\n", -1);
+		StringBuilder sb = new StringBuilder(rows[0]);
+		for (int i = 1; i < rows.length; i++) {
+			sb.append('\n');
+			if (!rows[i].trim().isEmpty()) {
+				sb.append(indentString);
+			}
+			sb.append(rows[i]);
+		}
+		return sb.toString();
+	}
+
 	/**
 	 * Tell if the prelude of a child is the separator of this list (or only the indentation of its row): what goes when the child is
 	 * removed. Not the prelude of a first item ("(" in "f(a)"): a guard written when two lists of the same type in one node shared their

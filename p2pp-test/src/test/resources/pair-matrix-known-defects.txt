@@ -1,19 +1,2 @@
 # Groups of the pair matrix that show a known defect of p2pp-core (KNOWN_DEFECTS.md): signature, then the defects.
 # Measured 2026-12-13 (P2PP-F-3, step 2, after P2PP-D-19); TestMiniMatrixMeasure writes the current measure in build/matrix-measure.txt.
-pair-param/add-first+remove-middle  P2PP-D-18
-pair-param/add-middle+remove-first  P2PP-D-18
-pair-param/move-last-to-first+remove-middle  P2PP-D-18
-pair-param/remove-first+add-first  P2PP-D-18
-pair-param/remove-first+move-first-to-last  P2PP-D-18
-pair-param/remove-first+move-last-to-first  P2PP-D-18
-pair-result/add-first+remove-middle  P2PP-D-18
-pair-result/add-middle+remove-first  P2PP-D-18
-pair-result/move-last-to-first+remove-middle  P2PP-D-18
-pair-result/remove-first+add-first  P2PP-D-18
-pair-result/remove-first+move-first-to-last  P2PP-D-18
-pair-result/remove-first+move-last-to-first  P2PP-D-18
-pair-value/add-middle+remove-first  P2PP-D-18
-pair-value/move-last-to-first+remove-middle  P2PP-D-18
-pair-value/remove-first+add-first  P2PP-D-18
-pair-value/remove-first+move-first-to-last  P2PP-D-18
-pair-value/remove-first+move-last-to-first  P2PP-D-18

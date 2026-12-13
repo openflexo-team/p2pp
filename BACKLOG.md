@@ -136,6 +136,22 @@ formod `b-ta-test`); an untouched list rewritten byte for byte; P2PP-D-18 to P2P
 of 1121, pairs 95 -> 42 of 2085; the 42 left are all P2PP-D-18 (a separator left in front after the original first item is removed
 with another edit). Found by the review: P2PP-D-24.
 
+**Delivery 2 done (2026-12-13): the update of a list as one zone.** `ListZone` (segments, gap check with the `LexicalSyntax`, rebuild)
+and `ChildrenContents.updateAsZone`. A contiguous list with parsed items: unchanged order, each item replaced by its own text; no item
+left, the zone removed; otherwise the zone rebuilt in the order of the model, as one modification. Measure of Mini: 0 of 1121 single
+edits and 0 of 2085 pairs wrong. Fixed: P2PP-D-18, P2PP-D-20, P2PP-D-21, P2PP-D-23, P2PP-D-24. Comments: a line comment or a block comment
+of one row at the end of the row of an item, and the comment rows of that kind right above an item (not the first one), belong to the
+item; one separated from the item by a blank row stays at its position.
+
+**Known limits, decided with the user (2026-12-13) after two reviews.** Applying the comment rule further made the boundary of the zone
+regress (an overlap on FML imports, a lost value, lost comments), so:
+- the comment rows above the FIRST item of a list stay at their position (the zone starts at the item's indentation), as before;
+- a list whose zone holds a block comment over several rows keeps the positional code, as before.
+Both are covered by the scenarios of `comments.p2pt` marked `P2PP-F-3 known limit`, which expect the former behaviour.
+
+**Not contiguous lists** (positional code, warning in strict mode): some lists of `VirtualModelNode` and `FlexoConceptNode` in the FML
+suites (a property written after a behaviour), none in B.
+
 **Step 1 done (2026-12-13).**
 - Mini: the initial values of a field (`field x : int = {a, b};`) and the results of a method (`method r, s <- m(a : int);`), with
   their edit commands (`add value`, `add result`), two corpus sources (`delimited-lists.mini`, `delimited-lists-on-rows.mini`) and the

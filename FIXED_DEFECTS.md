@@ -372,6 +372,32 @@ pass (4 before), and the edit-matrix group `remove-param/last` passes.
 
 Release changelog: Fixed: removing the last item of a delimited list (the values of a B set, the arguments of a call) no longer leaves its separator, nor the indentation of the last row of an indented list (P2PP-D-17)
 
+### P2PP-D-18 — Removing the first item while a child is added before it or moved to the front leaves a leading separator  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#20](https://github.com/openflexo-team/p2pp/issues/20)
+
+**Symptom.** In a list whose first item has a prelude of its own (Mini parameters: `""` for the first, `", "` for the others),
+removing the first item in the same update as an insertion before it or a move to the front gives `m(, d : int, b ...)` or
+`m(, c : boolb : string, d : int)`.
+
+**Verified.** 2026-12-11, by the second review of P2PP-D-16: probes Q21 and Q23 on the Mini language, before and after the fix of
+P2PP-D-16.
+
+**Reproduced in p2pp (2026-12-13, P2PP-F-3 step 1).** The matrix of pairs of edits of Mini (`TestMiniPairMatrix`) shows it on the
+parameters of methods and the initial values of fields: 29 cases of the groups combining the removal of the first item with an
+addition, a move or another removal (listed in `p2pp-test/src/test/resources/pair-matrix-known-defects.txt`).
+
+**Cause.** The removal of the first item removed the prelude of the new first node, which may be a new or a moved node whose prelude is
+not the separator; the items added in front were placed after it.
+
+**Fixed (2026-12-13, P2PP-F-3 step 2, delivery 2).** A contiguous list is updated as one zone (`ListZone`): the start of the zone (what
+opens the list) stays in front of the new first item, and the separators between items come from the gaps of the list.
+
+**Tests.** Scenario `first parameter removed and one added in front` (`tail.p2pt`), which fails without the change; the matrix of pairs
+of Mini: the 42 cases of 17 groups wrong after delivery 1, none after.
+
+Release changelog: Fixed: removing the first item of a list in the same edit as an addition in front of it or a move no longer leaves a separator in front (P2PP-D-18)
+
 ### P2PP-D-19 — In a node with two lists of the same type, removing the last item of the first list removes what follows it  ·  `DONE`
 
 **GitHub:** [openflexo-team/p2pp#21](https://github.com/openflexo-team/p2pp/issues/21)
@@ -408,3 +434,95 @@ parameters of a method): 14 of 1121 single edits and 66 of 2085 pairs wrong befo
 the same as before in FML, B and Mini, and nothing prepares a node again after an edit.
 
 Release changelog: Fixed: in a node holding two lists of the same type (the return values and the parameters of a B operation, a function and its arguments), an edit of one list no longer damages the other (P2PP-D-19)
+
+### P2PP-D-20 — Replacing every item of a delimited list writes the new items after a second opening  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#22](https://github.com/openflexo-team/p2pp/issues/22)
+
+**Symptom.** In a list whose first item has a prelude of its own and whose last item has a postlude of its own (`" = {"`, `", "`, `""`,
+`"}"`), removing every parsed item and adding new ones in the same update gives `COLORS = {} = {x}` for `{red, green}` replaced by
+`{x}` (before P2PP-D-17: `{, } = {x}`). On a variant of Mini with parameters `"(", ", ", "", ")"`: `m()(d : int, e : int;`.
+
+**Verified.** 2026-12-11, by the review of P2PP-D-17 (probe B17 on formod, scenario "all parameters removed, two added" on the Mini
+variant), before and after the fix of P2PP-D-17.
+
+**Cause.** With no parsed item left, the delimiters of the removed items stayed as written while the new items were written with their own.
+
+**Fixed (2026-12-13, P2PP-F-3 step 2, delivery 2).** The zone keeps its start and its end (the delimiters) around the new items.
+
+**Tests.** Scenario `every value replaced` (`tail.p2pt`), which fails without the change; the probe B17 of the review on formod.
+
+Release changelog: Fixed: replacing every item of a delimited list (the values of a B set) writes them between its delimiters once (P2PP-D-20)
+
+### P2PP-D-21 — Removing the last item while another is moved to the front misplaces the separator  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#23](https://github.com/openflexo-team/p2pp/issues/23)
+
+**Symptom.** In a list separated by the postlude of its items (shaped like the parameters of an FML behaviour: `""`, `""`, `", "`,
+`""`), moving an item to the front and removing the last one in the same update gives `m(b : stringa : int, )`.
+
+**Verified.** 2026-12-11, by the review of P2PP-D-17 (probe P03 on a variant of Mini), before and after the fix of P2PP-D-17. Not run
+on FML itself.
+
+**Cause.** The parsed slots were filled in the order of the model while their separators stayed those of the slots; the removal of the last
+item removed the postlude of the node last in the model, not the one written in the last slot.
+
+**Fixed (2026-12-13, P2PP-F-3 step 2, delivery 2).** In the zone, the gaps between items are chosen for the items that become
+neighbours, whatever the slots.
+
+**Tests.** `parameterMovedToFrontLastRemoved` (`TestImportsAddedToParsedUnit`, openflexo-core fml-parser: the shape of the parameters of
+an FML behaviour), which fails without the change.
+
+Release changelog: Fixed: removing the last item of a list while another is moved to the front keeps the separators between the items (P2PP-D-21)
+
+### P2PP-D-23 — Removing an item loses the end-of-row comment of the item before it  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#26](https://github.com/openflexo-team/p2pp/issues/26)
+
+**Symptom.** In a list written on several rows, removing the last item loses the comment written at the end of the row of the item
+before it, which stays. In `delimited-lists-on-rows.mini` (p2pp-test):
+
+```
+			green, // the second one
+			blue
+```
+
+`remove A.c.blue` gives `green` without `// the second one`; `remove A.c.red` then `remove A.c.blue` loses it too and leaves a row of
+three tabs. Likewise `remove A.m.s` loses `// first result`, which is at the end of the row of `r`.
+
+**Verified.** 2026-12-13, by the review of step 1 of P2PP-F-3 (probe on the corpus of Mini, scratchpad): 2 of 2 fail. A second probe
+over the 929 cases of several edits with a removal found 141 lost comments; each one is lost by the removal alone too. The matrices do
+not see it: their checker does not look at comments when a case removes something, since a removal may take the comments of what it
+removes (decided 2026-12-13: a comment above an item or at the end of its row belongs to that item) and the checker, which only sees
+texts, cannot tell whose comment is lost.
+
+**Cause.** The removal of the last item took the range from the end of the item before to its own end, the comment at the end of the
+row of the item before included.
+
+**Fixed (2026-12-13, P2PP-F-3 step 2, delivery 2).** In the zone, a comment at the end of the row of an item belongs to that item and
+stays with it.
+
+**Tests.** Scenario `last value removed: the end-of-row comment of the value before stays` (`tail.p2pt`), which fails without the
+change; `lastOperationRemoved` (formod `TestBTwoListsOfOneType`).
+
+Release changelog: Fixed: removing the last item of a list keeps the end-of-row comment of the item before (P2PP-D-23)
+
+### P2PP-D-24 — Removing the first item of a list separated by `,` leaves the space after it  ·  `DONE`
+
+**GitHub:** [openflexo-team/p2pp#27](https://github.com/openflexo-team/p2pp/issues/27)
+
+**Symptom.** In a B list whose separator is declared `","` and written `", "` in the source, removing the first item leaves the space
+that followed the separator: `r1, r2 <-- op(p1)` without `r1` gives `\t r2 <-- op(p1)`; `x, y := 1, 2` without `x` gives `op =  y := ...`,
+without `1` on the right side `:=  2`.
+
+**Verified.** 2026-12-13, by the review of the fix of P2PP-D-19 (probe on formod `b-ta-test`, scratchpad: 3 of 8 cases fail), before and
+after that fix. The matrices of Mini and the B tests do not see it: their separators are written exactly as declared (`", "`).
+
+**Cause.** The removal of the first item removed the separator of the next item as declared (`","`), not the space the source writes
+after it.
+
+**Fixed (2026-12-13, P2PP-F-3 step 2, delivery 2).** In the zone, the gap between two items is taken whole, as the source writes it.
+
+**Tests.** `firstReturnValueRemoved` and `firstItemsOfAnAssignmentRemoved` (formod `TestBTwoListsOfOneType`), which fail without the change.
+
+Release changelog: Fixed: removing the first item of a B list separated by "," no longer leaves the space after it (P2PP-D-24)

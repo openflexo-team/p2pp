@@ -1,0 +1,427 @@
+# Comments next to the items of a list that is edited (P2PP-F-3): a comment at the end of the row of an item or on the rows right above
+# it belongs to the item, moved and removed with it; a block comment opened at the end of a row and closed below too. Found by the review
+# of the update of a list as a zone.
+
+=== block comment opened at the end of a row, field added at the end
+--- source
+unit U {
+	concept A {
+		field x : int; /* a remark
+		   on two rows */
+		field y : int;
+	}
+}
+--- edit
+add field A w : int
+--- expect
+unit U {
+	concept A {
+		field x : int; /* a remark
+		   on two rows */
+		field y : int;
+		field w : int;
+	}
+}
+
+=== block comment opened at the end of a row, last moved to the front (kept at its position: P2PP-F-3 known limit)
+--- source
+unit U {
+	concept A {
+		field x : int; /* a remark
+		   on two rows */
+		field y : int;
+		field z : int;
+	}
+}
+--- edit
+move A.z to 0
+--- expect
+unit U {
+	concept A {
+		field z : int; /* a remark
+		   on two rows */
+		field x : int;
+		field y : int;
+	}
+}
+
+=== comment above the first member goes with it (kept at its position: P2PP-F-3 known limit)
+--- source
+unit U {
+	concept A {
+		// about x
+		field x : int;
+		field y : int;
+	}
+}
+--- edit
+remove A.x
+--- expect
+unit U {
+	concept A {
+		// about x
+		field y : int;
+	}
+}
+
+=== multi-row block comment above a middle member goes with it (kept at its position: P2PP-F-3 known limit)
+--- source
+unit U {
+	concept A {
+		field x : int;
+		/*
+		 * about y
+		 */
+		field y : int;
+		field z : int;
+	}
+}
+--- edit
+remove A.y
+--- expect
+unit U {
+	concept A {
+		field x : int;
+		/*
+		 * about y
+		 */
+		field z : int;
+	}
+}
+
+=== first annotation removed, comment above the second one kept with it
+--- source
+unit U {
+	@one
+	// about two
+	@two
+	concept A {
+	}
+}
+--- edit
+remove annotation A one
+--- expect
+unit U {
+	// about two
+	@two
+	concept A {
+	}
+}
+
+=== comment above the first member, member moved to the end (kept at its position: P2PP-F-3 known limit)
+--- source
+unit U {
+	concept A {
+		// about x
+		field x : int;
+		field y : int;
+	}
+}
+--- edit
+move A.x to 1
+--- expect
+unit U {
+	concept A {
+		// about x
+		field y : int;
+		field x : int;
+	}
+}
+
+=== trailing comment carried into a one-row gap
+--- source
+unit U {
+	concept A {
+		field c : int = {red, green, // c
+			blue};
+	}
+}
+--- edit
+move A.c.green to 0
+--- expect
+unit U {
+	concept A {
+		field c : int = {green, // c
+			red,
+			blue};
+	}
+}
+
+=== trailing comment of the new last value
+--- source
+unit U {
+	concept A {
+		field c : int = {
+			red, // about red
+			green};
+	}
+}
+--- edit
+move A.c.red to 1
+--- expect
+unit U {
+	concept A {
+		field c : int = {
+			green,
+			red // about red
+		};
+	}
+}
+
+=== only annotation removed and concept made abstract
+--- source
+unit U {
+	@one
+	concept A {
+	}
+}
+--- edit
+remove annotation A one
+set abstract A true
+--- expect
+unit U {
+	abstract concept A {
+	}
+}
+
+=== annotation added in front and concept made abstract
+--- source
+unit U {
+	@one
+	concept A {
+	}
+}
+--- edit
+add annotation A zero at 0
+set abstract A true
+--- expect
+unit U {
+	@zero
+	@one
+	abstract concept A {
+	}
+}
+
+=== method renamed and results reordered
+--- source
+unit U {
+	concept A {
+		method r, s <- m(a : int, b : int);
+	}
+}
+--- edit
+rename A.m to n
+move A.n.s to 0
+move A.n.b to 0
+--- expect
+unit U {
+	concept A {
+		method s, r <- n(b : int, a : int);
+	}
+}
+
+=== type replaced and values reordered
+--- source
+unit U {
+	concept A {
+		field c : int = {red, green};
+	}
+}
+--- edit
+set type A.c string
+move A.c.green to 0
+--- expect
+unit U {
+	concept A {
+		field c : string = {green, red};
+	}
+}
+
+=== block comments on both sides of the separator: the one before the separator stays at its position, the one ending the row goes with its item
+--- source
+unit U {
+	concept A {
+		field c : int = {
+			red /* a */, /* b */
+			green};
+	}
+}
+--- edit
+move A.c.green to 0
+--- expect
+unit U {
+	concept A {
+		field c : int = {
+			green /* a */,
+			red /* b */
+		};
+	}
+}
+
+=== multi-row trailing block comment in a one-row gap, line comment moved into it (kept at its position: P2PP-F-3 known limit)
+--- source
+unit U {
+	concept A {
+		field c : int = {red, /* a
+			b */ green, // about green
+			blue};
+	}
+}
+--- edit
+move A.c.green to 0
+--- expect
+unit U {
+	concept A {
+		field c : int = {green, /* a
+			b */ red, // about green
+			blue};
+	}
+}
+
+=== leading comment given to a gap that ends with a multi-row block comment (kept at its position: P2PP-F-3 known limit)
+--- source
+unit U {
+	concept A {
+		field c : int = {red, /* a
+			b */ green,
+			// about blue
+			blue};
+	}
+}
+--- edit
+move A.c.blue to 1
+--- expect
+unit U {
+	concept A {
+		field c : int = {red, /* a
+			b */ blue,
+			// about blue
+			green};
+	}
+}
+
+=== line comment holding a block opener, first member moved to the end
+--- source
+unit U {
+	concept A {
+		field x : int; // see /* here
+		/* about y */
+		field y : int;
+		field z : int;
+	}
+}
+--- edit
+move A.x to 2
+--- expect
+unit U {
+	concept A {
+		/* about y */
+		field y : int;
+		field z : int;
+		field x : int; // see /* here
+	}
+}
+
+=== every member removed, comment above the first one (kept at its position: P2PP-F-3 known limit)
+--- source
+unit U {
+	concept A {
+		// about x
+		field x : int;
+		field y : int;
+	}
+}
+--- edit
+remove A.x
+remove A.y
+--- expect
+unit U {
+	concept A {
+		// about x
+	}
+}
+
+=== comment above the first member, member added in front and concept renamed (kept at its position: P2PP-F-3 known limit)
+--- source
+unit U {
+	concept A {
+		// about x
+		field x : int;
+	}
+}
+--- edit
+rename A to B
+add field B w : int at 0
+--- expect
+unit U {
+	concept B {
+		// about x
+		field w : int;
+		field x : int;
+	}
+}
+
+=== comment above the first concept, first concept moved, second gets an annotation (kept at its position: P2PP-F-3 known limit)
+--- source
+unit U {
+	// about A
+	concept A {
+	}
+	concept B {
+	}
+}
+--- edit
+move A to 1
+add annotation B note
+--- expect
+unit U {
+	// about A
+	@note
+	concept B {
+	}
+	concept A {
+	}
+}
+
+=== parameters on rows with a comment above the first one, all removed (kept at its position: P2PP-F-3 known limit)
+--- source
+unit U {
+	concept A {
+		method m(
+			// about a
+			a : int, b : int);
+	}
+}
+--- edit
+remove A.m.a
+remove A.m.b
+--- expect
+unit U {
+	concept A {
+		method m(
+			// about a
+			);
+	}
+}
+
+=== multi-row trailing comment of a member moved to the front (kept at its position: P2PP-F-3 known limit)
+--- source
+unit U {
+	concept A {
+		field x : int;
+		field y : int; /* a remark
+		   on two rows */
+		field z : int;
+	}
+}
+--- edit
+move A.y to 0
+--- expect
+unit U {
+	concept A {
+		field y : int;
+		field x : int; /* a remark
+		   on two rows */
+		field z : int;
+	}
+}
