@@ -956,6 +956,7 @@ public class ChildrenContents<PN, PT, CN, CT> extends PrettyPrintableContents<PN
 				if (sourceIndentation != null && sourceIndentation.length() > 0) {
 					RawSourcePosition start = childNode.getLastParsedFragment().getStartPosition();
 					childNode.prelude = start.getOuterType().makeFragment(start.decrement(sourceIndentation.length()), start);
+					childNode.indexMappedFragments();
 				}
 				else if (StringUtils.isNotEmpty(applicablePrelude)) {
 					childNode.tryToIdentifyPrelude(applicablePrelude, rootNode);

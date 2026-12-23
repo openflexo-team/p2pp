@@ -39,6 +39,12 @@
 package org.openflexo.p2pp;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.NavigableMap;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.List;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
@@ -86,6 +92,9 @@ public abstract class P2PPNode<N, T> {
 
 	private List<PrettyPrintableContents<N, T>> ppContents = new ArrayList<>();
 
+	private static final boolean CHECK_FRAGMENT_INDEX = Boolean.getBoolean("p2pp.checkFragmentIndex");
+	private MappedFragmentIndex mappedFragmentIndex;
+
 	// Indicates that this P2PPNode was registered in parent P2PPNode relatively to that contents
 	private PrettyPrintableContents<?, ?> registeredForContents;
 
@@ -121,6 +130,7 @@ public abstract class P2PPNode<N, T> {
 	protected void addToChildren(P2PPNode<?, ?> child, int index) {
 		child.parent = this;
 		children.add(index, child);
+		indexAddedChild(child);
 	}
 
 	public List<PrettyPrintableContents<N, T>> getPPContents() {
@@ -131,6 +141,7 @@ public abstract class P2PPNode<N, T> {
 		child.parent = this;
 		if (!children.contains(child)) {
 			children.add(child);
+			indexAddedChild(child);
 		}
 	}
 
@@ -188,6 +199,9 @@ public abstract class P2PPNode<N, T> {
 	public void setStartPosition(RawSourcePosition startPosition) {
 		this.startPosition = startPosition;
 		parsedFragment = null;
+		if (getChildren().isEmpty()) {
+			indexMappedFragments();
+		}
 	}
 
 	/**
@@ -202,6 +216,9 @@ public abstract class P2PPNode<N, T> {
 	public void setEndPosition(RawSourcePosition endPosition) {
 		this.endPosition = endPosition;
 		parsedFragment = null;
+		if (getChildren().isEmpty()) {
+			indexMappedFragments();
+		}
 	}
 
 	/**
@@ -250,6 +267,7 @@ public abstract class P2PPNode<N, T> {
 	 */
 	public final void initializePrettyPrint(P2PPNode<?, ?> rootNode, PrettyPrintContext context) {
 		definePrettyPrint(getASTNode() != null);
+		indexMappedFragments();
 		refreshDefaultInsertionPoint();
 
 		for (PrettyPrintableContents<N, T> prettyPrintableContents : new ArrayList<>(ppContents)) {
@@ -1031,6 +1049,7 @@ public abstract class P2PPNode<N, T> {
 		// if (prelude != null) {
 		// System.out.println("RawText: [" + prelude.getRawText() + "]");
 		// }
+		indexMappedFragments();
 		return prelude;
 	}
 
@@ -1055,6 +1074,7 @@ public abstract class P2PPNode<N, T> {
 		// if (postlude != null) {
 		// System.out.println("RawText: [" + postlude.getRawText() + "]");
 		// }
+		indexMappedFragments();
 		return postlude;
 	}
 
@@ -1118,35 +1138,139 @@ public abstract class P2PPNode<N, T> {
 	 * @return
 	 */
 	public boolean isFragmentMapped(RawSourceFragment fragment) {
-		if (getChildren().size() == 0) {
-			// This is a leaf node
-			if (fragment.intersects(getLastParsedFragment())) {
-				return true;
-			}
-			if (getPrelude() != null && fragment.intersects(getPrelude())) {
-				return true;
-			}
-			if (getPostlude() != null && fragment.intersects(getPostlude())) {
+		if (mappedFragmentIndex == null) {
+			return scanMappedFragments(fragment);
+		}
+		boolean mapped = mappedFragmentIndex.intersects(fragment);
+		if (CHECK_FRAGMENT_INDEX && mapped != scanMappedFragments(fragment)) {
+			throw new AssertionError("Indexed and scanned source mappings differ for " + fragment);
+		}
+		return mapped;
+	}
+
+	private boolean scanMappedFragments(RawSourceFragment fragment) {
+		for (P2PPNode<?, ?> child : getChildren()) {
+			if (child.isFragmentMapped(fragment)) {
 				return true;
 			}
 		}
-		else {
-			// Otherwise, look in children
-			for (P2PPNode<?, ?> child : getChildren()) {
-				if (child.isFragmentMapped(fragment)) {
-					return true;
-				}
-			}
-			// and in the tokens of this node itself (a closing brace that follows its last child, for example), which a search for the
-			// prelude or the postlude of a child must not cross
-			for (PrettyPrintableContents<N, T> contents : new ArrayList<>(ppContents)) {
-				if ((contents instanceof StaticContents || contents instanceof DynamicContents) && contents.getFragment() != null
-						&& contents.getFragment().getLength() > 0 && fragment.intersects(contents.getFragment())) {
-					return true;
-				}
+		return isLocallyMapped(fragment);
+	}
+
+	private boolean isLocallyMapped(RawSourceFragment fragment) {
+		if (getChildren().isEmpty()) {
+			return intersects(fragment, getLastParsedFragment()) || intersects(fragment, getPrelude())
+					|| intersects(fragment, getPostlude());
+		}
+		for (PrettyPrintableContents<N, T> contents : ppContents) {
+			RawSourceFragment mapped = terminalFragment(contents);
+			if (mapped != null && mapped.getLength() > 0 && fragment.intersects(mapped)) {
+				return true;
 			}
 		}
 		return false;
+	}
+
+	private static boolean intersects(RawSourceFragment fragment, RawSourceFragment mapped) {
+		return mapped != null && fragment.intersects(mapped);
+	}
+
+	private static RawSourceFragment terminalFragment(PrettyPrintableContents<?, ?> contents) {
+		return contents instanceof StaticContents || contents instanceof DynamicContents ? contents.getFragment() : null;
+	}
+
+	/**
+	 * Use an index for source-fragment queries while preparing this parsed tree. Child additions must use
+	 * {@code addToChildren}; perform any direct tree edits before starting the preparation.
+	 * The index is discarded before subsequent model edits or pretty-print operations.
+	 */
+	public final void withMappedFragmentIndex(Runnable preparation) {
+		if (mappedFragmentIndex != null) {
+			preparation.run();
+			return;
+		}
+		MappedFragmentIndex index = new MappedFragmentIndex();
+		index.addSubtree(this);
+		mappedFragmentIndex = index;
+		try {
+			preparation.run();
+		} finally {
+			mappedFragmentIndex = null;
+		}
+	}
+
+	private MappedFragmentIndex activeFragmentIndex() {
+		for (P2PPNode<?, ?> node = this; node != null; node = node.parent) {
+			if (node.mappedFragmentIndex != null) {
+				return node.mappedFragmentIndex;
+			}
+		}
+		return null;
+	}
+
+	private void indexAddedChild(P2PPNode<?, ?> child) {
+		MappedFragmentIndex index = activeFragmentIndex();
+		if (index != null) {
+			index.add(this);
+			index.addSubtree(child);
+		}
+	}
+
+	void indexMappedFragments() {
+		MappedFragmentIndex index = activeFragmentIndex();
+		if (index != null) {
+			index.add(this);
+		}
+	}
+
+	/** Rows contain candidate nodes, not cached answers. Always test their live fragments, including zero-width boundaries. */
+	private static final class MappedFragmentIndex {
+		private final Map<RawSource, NavigableMap<Integer, Set<P2PPNode<?, ?>>>> sources = new IdentityHashMap<>();
+
+		void addSubtree(P2PPNode<?, ?> node) {
+			add(node);
+			for (P2PPNode<?, ?> child : node.getChildren()) {
+				addSubtree(child);
+			}
+		}
+
+		void add(P2PPNode<?, ?> node) {
+			if (node.getChildren().isEmpty()) {
+				add(node, node.getLastParsedFragment());
+				add(node, node.getPrelude());
+				add(node, node.getPostlude());
+			} else {
+				for (PrettyPrintableContents<?, ?> contents : node.ppContents) {
+					add(node, terminalFragment(contents));
+				}
+			}
+		}
+
+		private void add(P2PPNode<?, ?> node, RawSourceFragment fragment) {
+			if (fragment == null || fragment.getStartPosition() == null || fragment.getEndPosition() == null) {
+				return;
+			}
+			NavigableMap<Integer, Set<P2PPNode<?, ?>>> rows = sources.computeIfAbsent(fragment.getRawSource(), key -> new TreeMap<>());
+			for (int line = fragment.getStartPosition().getLine(); line <= fragment.getEndPosition().getLine(); line++) {
+				rows.computeIfAbsent(line, key -> Collections.newSetFromMap(new IdentityHashMap<>())).add(node);
+			}
+		}
+
+		boolean intersects(RawSourceFragment fragment) {
+			NavigableMap<Integer, Set<P2PPNode<?, ?>>> rows = sources.get(fragment.getRawSource());
+			if (rows == null) {
+				return false;
+			}
+			for (Set<P2PPNode<?, ?>> candidates : rows
+					.subMap(fragment.getStartPosition().getLine(), true, fragment.getEndPosition().getLine(), true).values()) {
+				for (P2PPNode<?, ?> node : candidates) {
+					if (node.isLocallyMapped(fragment)) {
+						return true;
+					}
+				}
+			}
+			return false;
+		}
 	}
 
 	/**

@@ -51,6 +51,24 @@ public class TestMiniParser {
 	}
 
 	@Test
+	public void indexedSourceQueriesAgreeWithTheTreeAtRowBoundaries() throws Exception {
+		MiniDocument doc = MiniDocument.parse("unit U {\n  concept A { field x : int; }\n\n  concept B { }\n}\n");
+		RawSource raw = doc.getRawSource();
+		P2PPNode<?, ?> root = doc.getRootNode();
+		for (int line = 1; line < raw.size(); line++) {
+			for (int column = 0; column <= raw.getRow(line - 1).length(); column++) {
+				compareSourceQueries(root, raw.makeFragment(line, column, line, column));
+				compareSourceQueries(root, raw.makeFragment(line, column, line + 1, 0));
+			}
+		}
+	}
+
+	private static void compareSourceQueries(P2PPNode<?, ?> root, RawSource.RawSourceFragment query) {
+		boolean expected = root.isFragmentMapped(query);
+		root.withMappedFragmentIndex(() -> assertEquals(query.toString(), expected, root.isFragmentMapped(query)));
+	}
+
+	@Test
 	public void theUnitNodeCoversTheWholeSource() throws MiniParseException {
 		String text = "// header\nunit U {\n}\n// trailer";
 		MiniDocument doc = MiniDocument.parse(text);
