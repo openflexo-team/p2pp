@@ -60,6 +60,8 @@ public class DynamicContents<N, T> extends PrettyPrintableContents<N, T> {
 
 	// P2PP-F-2: when set, the parsed text is kept while the value is the one captured once the model was fully built
 	private boolean keepsParsedTextWhileUnchanged = false;
+	private Supplier<?> witnessSupplier;
+	private Object referenceWitness;
 	// P2PP-F-2: the text written by the preserving pretty-print when it differs from the normalized one (a value made of parts that keep
 	// their own parsed text)
 	private Supplier<String> derivedValueSupplier;
@@ -136,6 +138,19 @@ public class DynamicContents<N, T> extends PrettyPrintableContents<N, T> {
 		return this;
 	}
 
+	/**
+	 * As {@link #keepingParsedTextWhileUnchanged()}, for a value whose normalized form does not tell every change apart: two notations of the
+	 * same thing have the same normalized form. The parsed text is then kept only while what the witness returns is unchanged too.
+	 * 
+	 * @param witness
+	 *            what else must be unchanged, for instance the notations used
+	 * @return this contents
+	 */
+	public DynamicContents<N, T> keepingParsedTextWhileUnchanged(Supplier<?> witness) {
+		this.witnessSupplier = witness;
+		return keepingParsedTextWhileUnchanged();
+	}
+
 	public boolean keepsParsedTextWhileUnchanged() {
 		return keepsParsedTextWhileUnchanged;
 	}
@@ -148,6 +163,7 @@ public class DynamicContents<N, T> extends PrettyPrintableContents<N, T> {
 	public void captureReferenceValue() {
 		if (keepsParsedTextWhileUnchanged) {
 			referenceValue = stringRepresentationSupplier.get();
+			referenceWitness = witnessSupplier != null ? witnessSupplier.get() : null;
 			referenceValueCaptured = true;
 		}
 	}
@@ -158,7 +174,8 @@ public class DynamicContents<N, T> extends PrettyPrintableContents<N, T> {
 	 */
 	public boolean isParsedTextUpToDate() {
 		return keepsParsedTextWhileUnchanged && referenceValueCaptured && getFragment() != null
-				&& Objects.equals(stringRepresentationSupplier.get(), referenceValue);
+				&& Objects.equals(stringRepresentationSupplier.get(), referenceValue)
+				&& (witnessSupplier == null || Objects.equals(witnessSupplier.get(), referenceWitness));
 	}
 
 	@Override
